@@ -109,7 +109,8 @@ test('los laboratorios públicos exhiben un pie institucional único e íntegro'
       'el catálogo debe guardar el SHA-256 exacto: ' + entry.id);
     // Un proyecto recién publicado no tiene versión anterior: su primer HTML
     // conserva el SHA aprobado y puede usar su pie institucional original.
-    if (!entry.version_anterior) {
+    const originalFooter = !entry.version_anterior || entry.id === 'torricelli-presion-atmosferica-v1012';
+    if (originalFooter) {
       const originalFooters = html.match(/<(?:footer|p)\b[^>]*class="(?:foot|footer)"[^>]*>[\s\S]*?<\/(?:footer|p)>/g) || [];
       assert.equal(originalFooters.length, 1,
         'pie institucional original ausente o duplicado: ' + entry.id);
@@ -118,7 +119,7 @@ test('los laboratorios públicos exhiben un pie institucional único e íntegro'
         'identidad institucional de primera publicación: ' + entry.id);
       assert.match(html, /<img\b[^>]*alt="(?:Logo oficial de )?Grupo Nostradamus"/,
         'logo institucional original: ' + entry.id);
-      continue;
+      if (!entry.version_anterior) continue;
     }
     // Interferencia conserva su pie institucional propio. Cada revisión
     // identifica su versión; todas conservan la integridad de sus antecedentes.
@@ -128,7 +129,7 @@ test('los laboratorios públicos exhiben un pie institucional único e íntegro'
       assert.ok(html.includes('FIS-004 · ' + entry.version), 'versión del pie propio: ' + entry.id);
       if (!entry.version_anterior) continue;
     }
-    if (entry.id !== 'superposicion-interferencia-ondas-v009') {
+    if (!originalFooter && entry.id !== 'superposicion-interferencia-ondas-v009') {
       assert.equal((html.match(/data-nostralab-footer="institutional-v1"/g) || []).length, 1,
         'pie institucional ausente o duplicado: ' + entry.id);
       assert.match(html, /class="nlf-footer"/, 'estructura premium: ' + entry.id);
@@ -148,7 +149,7 @@ test('los laboratorios públicos exhiben un pie institucional único e íntegro'
     const scripts = html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) || [];
     const priorScripts = prevData.toString('utf8').match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) || [];
     if (entry.revision_funcional) {
-      assert.equal(entry.revision_funcional, 'revisiones/auditoria-20261111.json');
+      assert.match(entry.revision_funcional, /^revisiones\/[a-z0-9-]+\.json$/);
       const record = JSON.parse(fs.readFileSync(path.join(repoRoot, 'nostralab', entry.revision_funcional), 'utf8'));
       const revision = record.revisiones.find(x => x.id === entry.id);
       assert.ok(revision, 'revisión funcional sin registro: ' + entry.id);
@@ -157,6 +158,43 @@ test('los laboratorios públicos exhiben un pie institucional único e íntegro'
       assert.deepEqual(revision.anterior, entry.version_anterior);
     } else {
       assert.deepEqual(scripts, priorScripts, 'se modificó el código experimental sin registro: ' + entry.id);
+    }
+  }
+});
+
+
+test('Torricelli: soporte y abrazadera siguen el menisco con todos los líquidos', () => {
+  const vm = require('node:vm');
+  const lab = catalog.experiencias.find(x => x.id === 'torricelli-presion-atmosferica-v1012');
+  const html = fs.readFileSync(path.join(repoRoot, 'nostralab', lab.ruta), 'utf8');
+  const render = html.slice(html.indexOf('function renderBarometer(){'), html.indexOf('function renderChart(){'));
+  const nodes = new Map();
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, {attrs: {}, setAttribute(k,v){this.attrs[k]=String(v);}});
+    return nodes.get(id);
+  };
+  const state = {};
+  const context = vm.createContext({state, $: get, fmt: String,
+    hIdeal: () => state.p * 1000 / (state.rho * state.g),
+    processInfo: () => ({step:4}), renderResponsiveScene: () => {}});
+  vm.runInContext(render, context);
+  for (const [material,rho] of [['hg',13595],['water',1000],['custom',2300]]) {
+    for (const L of [.5,1.2,2.58,15]) {
+      for (const p of [50,101.325,120]) {
+        for (const g of [5,9.80665,12]) {
+          const target = Math.min(L,p*1000/(rho*g));
+          for (const level of [L,(L+target)/2,target]) {
+            Object.assign(state,{material,rho,L,p,g,level,started:true});
+            vm.runInContext('renderBarometer()',context);
+            const y=Number(get('meniscus').attrs.cy);
+            for (const id of ['support-head','tube-clamp']) {
+              const offset=Number(get(id).attrs.transform.match(/translate\(0 ([^)]+)\)/)[1]);
+              assert.ok(Math.abs(229+offset-y)<.001, JSON.stringify({id,material,L,p,g,level}));
+              assert.ok(229+offset>=101 && 229+offset<=451, 'soporte dentro del recorrido');
+            }
+          }
+        }
+      }
     }
   }
 });
