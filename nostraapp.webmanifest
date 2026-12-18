@@ -1,0 +1,16 @@
+{
+  "id": "/nostraapp-ios.html",
+  "name": "NostraAPP · Grupo Nostradamus",
+  "short_name": "NostraAPP",
+  "description": "Tu grupo de estudio, siempre contigo.",
+  "lang": "es-PE",
+  "start_url": "./nostraapp-ios.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f8fa",
+  "theme_color": "#061a2e",
+  "icons": [
+    { "src": "assets/img/nostraapp/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/nostraapp/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
