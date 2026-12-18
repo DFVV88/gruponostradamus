@@ -40,4 +40,23 @@ function rosterRows(enrollments, marks, staff=[]) {
   return [...students,...[...staffByDni.values()].map(person=>({...person,...markFields(byDni.get(person.dni))}))]
     .sort((a,b) => a.nombre.localeCompare(b.nombre,'es') || a.id.localeCompare(b.id));
 }
-module.exports = { eligibleEnrollment, rosterRows, staffPerson };
+const MODES = new Set(['entrada','salida','entrada_salida']);
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+function normalizePersonalRule(input) {
+  if (!input || typeof input!=='object' || Array.isArray(input)) return null;
+  const { horaIngreso, toleranciaMinutos, modoRegistro } = input;
+  if (!(horaIngreso===null || (typeof horaIngreso==='string' && CLOCK.test(horaIngreso))) ||
+      !(toleranciaMinutos===null || (Number.isInteger(toleranciaMinutos) && toleranciaMinutos>=0 && toleranciaMinutos<=120)) ||
+      !(modoRegistro===null || MODES.has(modoRegistro))) return null;
+  return {horaIngreso,toleranciaMinutos,modoRegistro};
+}
+function effectiveRule(general, role, personal) {
+  const base = role?.activo ? role : null;
+  const override = normalizePersonalRule(personal);
+  return {activo:true,
+    horaIngreso:override?.horaIngreso ?? base?.horaIngreso ?? general.horaGeneral,
+    toleranciaMinutos:override?.toleranciaMinutos ?? base?.toleranciaMinutos ?? general.toleranciaGeneral,
+    modoRegistro:override?.modoRegistro ?? (base?.modoRegistro || general.modoRegistro)
+  };
+}
+module.exports = { eligibleEnrollment, rosterRows, staffPerson, normalizePersonalRule, effectiveRule };
