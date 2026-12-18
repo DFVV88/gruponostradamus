@@ -8,7 +8,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { PublicError, clean, bodyOf, requirePost, send } = require('./lib/common');
 const { isEnrolled } = require('./lib/nostraportal-policy');
-const { rosterRows, eligibleEnrollment } = require('./lib/asistencia-roster');
+const { rosterRows, eligibleEnrollment, staffPerson } = require('./lib/asistencia-roster');
 
 const app = getApps().length ? getApp() : initializeApp();
 const db = getFirestore(app);
@@ -139,7 +139,7 @@ function normalizeRule(type, data = {}) {
     activo: data.activo !== false,
     horaIngreso: TIME_RE.test(data.horaIngreso || '') ? data.horaIngreso : '08:00',
     toleranciaMinutos: clamp(data.toleranciaMinutos, 0, 120, type === 'docente' ? 5 : 10),
-    modoRegistro: data.modoRegistro === 'entrada_salida' ? 'entrada_salida' : '',
+    modoRegistro: REGISTRATION_MODES.has(data.modoRegistro) ? data.modoRegistro : '',
     updatedAt: data.updatedAt || null
   };
 }
@@ -301,7 +301,7 @@ async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validat
   const recordId = hash(`${clock.fecha}|${dni}`);
   const ref = db.collection('asistencia_registros').doc(recordId);
   const now = Timestamp.now();
-  const mode = adminEntry ? 'entrada' : ((rule && rule.modoRegistro) || config.modoRegistro);
+  const mode = adminEntry ? 'entrada' : ((rule && rule.activo && rule.modoRegistro) || config.modoRegistro);
 
   const result = await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
@@ -481,7 +481,7 @@ async function saveConfig(body, admin) {
       activo: input.activo !== false,
       horaIngreso: TIME_RE.test(input.horaIngreso || '') ? input.horaIngreso : '08:00',
       toleranciaMinutos: clamp(input.toleranciaMinutos, 0, 120, type === 'docente' ? 5 : 10),
-      modoRegistro: input.modoRegistro === 'entrada_salida' ? 'entrada_salida' : '',
+      modoRegistro: REGISTRATION_MODES.has(input.modoRegistro) ? input.modoRegistro : '',
       actualizadoPor: admin.email,
       updatedAt: FieldValue.serverTimestamp()
     };
@@ -581,32 +581,43 @@ async function crossPending(admin) {
   return { revisados: pendingSnap.size, vinculados: linked, pendientes: stillPending };
 }
 
-async function studentRoster() {
+async function institutionalRoster() {
   const date = limaClock().fecha;
-  const [approved, enrolled, marks] = await Promise.all([
+  const [approved, enrolled, marks, directory, teachers] = await Promise.all([
     db.collection('preinscripciones').where('matriculaAprobada', '==', true).limit(1001).get(),
     db.collection('preinscripciones').where('estado', '==', 'matriculado').limit(1001).get(),
-    db.collection('asistencia_registros').where('fecha', '==', date).limit(1501).get()
+    db.collection('asistencia_registros').where('fecha', '==', date).limit(1501).get(),
+    db.collection('asistencia_personas').limit(501).get(),
+    db.collection('finanzas_docentes').limit(501).get()
   ]);
-  const incomplete = approved.size > 1000 || enrolled.size > 1000 || marks.size > 1500;
+  const incomplete = approved.size > 1000 || enrolled.size > 1000 || marks.size > 1500 || directory.size > 500 || teachers.size > 500;
   const unique = new Map([...approved.docs, ...enrolled.docs].map(doc => [doc.id, { id: doc.id, data: doc.data() }]));
-  return { date, incomplete, rows: rosterRows([...unique.values()], marks.docs.map(doc => doc.data())) };
+  const staff = [...directory.docs.map(doc=>({source:'asistencia_personas',id:doc.id,data:doc.data()})),
+    ...teachers.docs.map(doc=>({source:'finanzas_docentes',id:doc.id,data:doc.data()}))];
+  return { date, incomplete, rows: rosterRows([...unique.values()], marks.docs.map(doc => doc.data()), staff) };
 }
 
-async function registerStudentEntry(body, admin) {
+async function registerInstitutionalEntry(body, admin) {
   if (body.date !== limaClock().fecha)
     throw new PublicError(409, 'FECHA_CAMBIADA', 'Actualiza la lista de hoy antes de registrar.');
-  const id = clean(body.enrollmentId);
-  if (!/^[A-Za-z0-9_-]{1,180}$/.test(id))
-    throw new PublicError(400, 'FICHA_INVALIDA', 'Selecciona una ficha de matrícula válida.');
-  const snap = await db.collection('preinscripciones').doc(id).get();
+  const id = clean(body.personId);
+  const source = clean(body.source);
+  if (!/^[A-Za-z0-9_-]{1,180}$/.test(id) || !['preinscripciones','asistencia_personas','finanzas_docentes'].includes(source))
+    throw new PublicError(400, 'FICHA_INVALIDA', 'Selecciona una ficha institucional válida.');
+  const snap = await db.collection(source).doc(id).get();
   const data = snap.exists ? snap.data() : null;
-  if (!data || !isEnrolled(data) || !eligibleEnrollment(data))
-    throw new PublicError(409, 'MATRICULA_NO_DISPONIBLE', 'La ficha ya no es una matrícula válida para este registro.');
-  const dni = clean(data.dni);
-  const person = { id, nombre: safeText(data.nombre || 'Alumno', 140), tipo: 'alumno',
-    origen: 'preinscripciones', detalle: safeText(data.grupoId || data.turno || '', 140),
-    ciclo: safeText(data.ciclo || data.programaNombre || '', 120) };
+  let person, dni;
+  if (source==='preinscripciones' && data && isEnrolled(data) && eligibleEnrollment(data)) {
+    dni = clean(data.dni);
+    person = { id, nombre: safeText(data.nombre || 'Alumno', 140), tipo: 'alumno',
+      origen: source, detalle: safeText(data.grupoId || data.turno || '', 140),
+      ciclo: safeText(data.ciclo || data.programaNombre || '', 120) };
+  } else if (source!=='preinscripciones') {
+    person = staffPerson(source,id,data);
+    dni = person?.dni;
+  }
+  if(!person || !DNI_RE.test(dni || ''))
+    throw new PublicError(409, 'PERSONA_NO_DISPONIBLE', 'La ficha ya no es válida para registrar asistencia.');
   return registerAttendance(dni, '', 'admin_lista', null, { person, uid: admin.uid, date: body.date });
 }
 
@@ -616,8 +627,8 @@ exports.asistenciaAdmin = onRequest(OPTIONS, async (req, res) => {
     const admin = await requireAdmin(req);
     const body = bodyOf(req);
     const action = clean(body.action);
-    if (action === 'student_roster') return send(res, 200, { data: await studentRoster() });
-    if (action === 'student_entry') return send(res, 200, { data: await registerStudentEntry(body, admin) });
+    if (action === 'institution_roster') return send(res, 200, { data: await institutionalRoster() });
+    if (action === 'institution_entry') return send(res, 200, { data: await registerInstitutionalEntry(body, admin) });
     if (action === 'state') return send(res, 200, { data: await adminState(clean(body.date)) });
     if (action === 'save_config') return send(res, 200, { data: await saveConfig(body, admin) });
     if (action === 'create_token') return send(res, 200, { data: await createToken(admin) });
