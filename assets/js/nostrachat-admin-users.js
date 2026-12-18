@@ -57,11 +57,14 @@
     if (!items.length) { list.innerHTML = '<div class="admin-empty">Aún no hay usuarios registrados.</div>'; return; }
     list.innerHTML = items.map(function (u) {
       var status = statusLabel(u.status, u.blocked);
+      var email=String(u.institutionalEmail||'').trim().toLowerCase();
+      var dup=items.filter(x=>x.id!==u.id&&((email&&String(x.institutionalEmail||'').trim().toLowerCase()===email)||(u.microsoftUid&&u.microsoftUid===x.microsoftUid)));
+      var conflict=dup.some(x=>!x.blocked&&x.status!=='blocked');
       return '<article class="admin-item" data-user-id="' + escapeHTML(u.id) + '">' +
         '<div class="admin-meta"><span><b>Usuario:</b> ' + escapeHTML(u.username || '') + '</span><span>' + escapeHTML(formatDate(u.createdAt)) + '</span></div>' +
-        '<div><span class="admin-badge">' + escapeHTML(roleLabel(u.role)) + '</span> <span class="admin-badge">' + escapeHTML(status) + '</span></div>' +
+        '<div><span class="admin-badge">' + escapeHTML(roleLabel(u.role)) + '</span> <span class="admin-badge">' + escapeHTML(status) + '</span>'+ (dup.length?' <span class="admin-badge">Correo duplicado</span>':'') + '</div>' +
         '<div class="admin-text"><b>' + escapeHTML(u.name || '') + '</b><br><small>Correo Microsoft: ' + escapeHTML(u.institutionalEmail || '') + '</small><br><small>Detalle: ' + escapeHTML(u.detail || '') + '</small><br><small>Auth interno: ' + escapeHTML(u.authEmail || '') + '</small></div>' +
-        '<div class="admin-actions"><button class="admin-btn small" type="button" data-user-action="active" data-user-id="' + escapeHTML(u.id) + '">Aprobar</button><button class="admin-btn small" type="button" data-user-action="pending" data-user-id="' + escapeHTML(u.id) + '">Pendiente</button><button class="admin-btn small danger" type="button" data-user-action="blocked" data-user-id="' + escapeHTML(u.id) + '">Bloquear</button><button class="admin-btn small danger" type="button" data-user-action="rejected" data-user-id="' + escapeHTML(u.id) + '">Rechazar</button></div></article>';
+        '<div class="admin-actions"><button class="admin-btn small" type="button" data-user-action="active" data-user-id="' + escapeHTML(u.id) + '" '+(conflict?'disabled title="Bloquea primero las cuentas alternativas"':'')+'>Aprobar</button><button class="admin-btn small" type="button" data-user-action="pending" data-user-id="' + escapeHTML(u.id) + '">Pendiente</button><button class="admin-btn small danger" type="button" data-user-action="blocked" data-user-id="' + escapeHTML(u.id) + '">Bloquear</button><button class="admin-btn small danger" type="button" data-user-action="rejected" data-user-id="' + escapeHTML(u.id) + '">Rechazar</button></div></article>';
     }).join('');
   }
 
@@ -70,7 +73,7 @@
     loading = true;
     var list = document.getElementById('admin-list');
     if (list) list.innerHTML = '<div class="admin-empty">Cargando usuarios institucionales...</div>';
-    var q = fs.query(fs.collection(db, 'users'), fs.limit(100));
+    var q = fs.collection(db, 'users');
     return fs.getDocs(q).then(renderUsers).catch(function (error) {
       console.error(error);
       if (list) list.innerHTML = '<div class="admin-empty">No se pudieron cargar usuarios. Revisa reglas de Firestore.</div>';
@@ -82,11 +85,10 @@
     var current = auth.currentUser;
     var email = current && current.email ? current.email : '';
     if (email !== ADMIN_EMAIL) return notice('Esta acción requiere la cuenta administradora.');
-    var data = { status: action, blocked: action === 'blocked', reviewedAt: fs.serverTimestamp(), reviewedBy: email };
-    if (action === 'active') data.approvedAt = fs.serverTimestamp();
-    fs.updateDoc(fs.doc(db, 'users/' + userId), data).then(function () {
-      notice('Usuario actualizado: ' + action); return loadUsers();
-    }).catch(function (error) { console.error(error); notice('No se pudo actualizar el usuario.'); });
+    import('./nostracuenta-api.mjs?v=2026-12-18-unica1').then(async function(mod){
+      await mod.accountApi(await current.getIdToken(true),'review',{uid:userId,reviewAction:action==='active'?'activate':action==='blocked'?'block':action});
+      notice('Usuario actualizado: '+action);return loadUsers();
+    }).catch(function(error){notice(error.message||'No se pudo actualizar el usuario.');});
   }
 
   function bindListActions() {

@@ -1,7 +1,8 @@
 /* NostraCUENTA - Microsoft 365 + usuario corto */
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
-import { getAuth, OAuthProvider, signInWithPopup, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import { getAuth, OAuthProvider, signInWithPopup, signOut, signInWithEmailAndPassword, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
+import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import { accountApi } from './nostracuenta-api.mjs?v=2026-12-18-unica1';
 import { isActiveStudent } from './nostraportal-model.mjs?v=2026-11-21-1';
 import { renderNostraPortal, clearNostraPortal } from './nostraportal-dashboard.mjs?v=2026-11-21-3';
 import { loadStudentPrivateData, clearStudentPrivateData } from './nostraportal-data.mjs?v=2026-12-18-asistencia2';
@@ -23,7 +24,7 @@ const RESERVED = ['admin','administrador','docente','alumno','nostradamus','damu
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-let verified = { email:'', name:'' };
+let verified = { email:'', name:'', token:'' };
 let activationInProgress = false;
 
 const $ = id => document.getElementById(id);
@@ -274,107 +275,67 @@ function authError(err){
   if(code === 'auth/operation-not-allowed') return 'El proveedor Microsoft no está habilitado en Firebase Authentication.';
   if(code === 'auth/popup-closed-by-user') return 'Cerraste la ventana de Microsoft antes de terminar.';
   if(code === 'auth/email-already-in-use') return 'Ese usuario corto ya fue registrado. Ingresa con tu usuario y contraseña.';
-  if(code === 'permission-denied' || code === 'firestore/permission-denied') return 'La cuenta se creó en Authentication, pero Firestore rechazó guardar el perfil. Revisa reglas/campos permitidos.';
+  if(/^(MICROSOFT_|CORREO_|USUARIO_|CLAVE_|DATOS_|SESION_|INICIA_|RESERVA_|ERROR_)/.test(code)) return html(err.message);
   return 'No se pudo completar. Código: ' + html(code || err.message || 'sin código');
 }
 
 async function verifyMicrosoft(){
+  verified={email:'',name:'',token:''};
   try{
     msg(activateMsg,'info','Abriendo Microsoft 365...');
-    const provider = new OAuthProvider('microsoft.com');
-    provider.setCustomParameters({ tenant: TENANT_ID, prompt:'select_account' });
-    const result = await signInWithPopup(auth, provider);
-    const email = lower(result.user.email || '');
-    const name = clean(result.user.displayName || '');
+    const provider=new OAuthProvider('microsoft.com');
+    provider.setCustomParameters({tenant:TENANT_ID,prompt:'select_account'});
+    const result=await signInWithPopup(auth,provider);
+    const email=lower(result.user.email||''),name=clean(result.user.displayName||'');
     if(!validInstitutionalEmail(email)){
       await signOut(auth);
-      verified = { email:'', name:'' };
-      return msg(activateMsg,'err','Ese correo no pertenece al dominio institucional ' + DOMAIN + '. Usa el correo que Coordinación te envió.');
+      return msg(activateMsg,'err','Este correo no pertenece al dominio institucional. Usa el correo que Coordinación te envió.');
     }
-
-    verified = { email, name };
-    activateForm.elements.institutionalEmail.value = email;
-    if(activateForm.elements.name && !activateForm.elements.name.value) activateForm.elements.name.value = name;
-
+    const token=await result.user.getIdToken(true);
     await signOut(auth);
-
-    msg(activateMsg,'ok','Correo institucional verificado: <b>' + html(email) + '</b>. Ahora crea tu usuario corto.');
+    const check=await accountApi(token,'inspect');
+    activateForm.elements.institutionalEmail.value=email;
+    if(check.exists){
+      if(check.username&&loginForm?.elements.email)loginForm.elements.email.value=check.username;
+      return msg(activateMsg,'err',html(check.message)+(check.username?' Tu usuario corto: <b>'+html(check.username)+'</b>.':''));
+    }
+    verified={email,name,token};
+    if(activateForm.elements.name&&!activateForm.elements.name.value)activateForm.elements.name.value=name;
+    msg(activateMsg,'ok','Correo institucional verificado: <b>'+html(email)+'</b>. Ahora crea tu único usuario corto.');
   }catch(err){
-    console.error(err);
+    verified={email:'',name:'',token:''};
+    if(auth.currentUser&&auth.currentUser.providerData.some(p=>p.providerId==='microsoft.com'))await signOut(auth).catch(()=>{});
     msg(activateMsg,'err',authError(err));
   }
 }
 
 async function activate(e){
   e.preventDefault();
-
-  if(activationInProgress) return;
-  activationInProgress = true;
-
-  const submitBtn = activateForm.querySelector('button[type="submit"]');
-  if(submitBtn) submitBtn.disabled = true;
-
-  const username = lower(value(activateForm,'username'));
-  const name = clean(value(activateForm,'name'));
-  const pass = activateForm.elements.password && activateForm.elements.password.value;
-
-  if(activateForm.elements.username) activateForm.elements.username.value = username;
-
+  if(activationInProgress)return;
+  activationInProgress=true;
+  const submitBtn=activateForm.querySelector('button[type="submit"]');
+  if(submitBtn)submitBtn.disabled=true;
+  const username=lower(value(activateForm,'username')),name=clean(value(activateForm,'name'));
+  const pass=activateForm.elements.password?.value;
+  if(activateForm.elements.username)activateForm.elements.username.value=username;
   try{
-    if(!verified.email) throw new Error('Primero valida tu correo con Microsoft 365.');
-    if(!validUsername(username)) throw new Error('Usuario corto inválido. Usa 5 a 20 caracteres: letras minúsculas, números, punto o guion bajo.');
-    if(name.length < 5) throw new Error('Escribe nombres y apellidos completos.');
-    if(!validPass(pass)) throw new Error('La contraseña debe tener mínimo 8 caracteres, una mayúscula, una minúscula y un número.');
-
-    msg(activateMsg,'info','Verificando usuario corto...');
-    const unameRef = doc(db,'usernames',username);
-    if((await getDoc(unameRef)).exists()) throw new Error('Ese usuario corto ya existe. Elige otro.');
-
-    msg(activateMsg,'info','Creando acceso interno...');
-    const authEmail = internalEmail(username);
-    const cred = await createUserWithEmailAndPassword(auth, authEmail, pass);
-
-    msg(activateMsg,'info','Guardando perfil de NostraCUENTA...');
-    const profile = {
-      uid: cred.user.uid,
-      username: username,
-      usernameLower: username,
-      authEmail: authEmail,
-      institutionalEmail: verified.email,
-      microsoftVerified: true,
-      name: name,
-      role: 'student',
-      roleLabel: 'Alumno',
-      detail: 'NostraCUENTA',
-      status: 'pending',
-      blocked: false,
-      createdAt: serverTimestamp()
-    };
-    await setDoc(doc(db,'users',cred.user.uid), profile);
-
-    msg(activateMsg,'info','Reservando usuario corto...');
-    await setDoc(unameRef, {
-      uid: cred.user.uid,
-      institutionalEmail: verified.email,
-      createdAt: serverTimestamp()
-    });
-
-    msg(activateMsg,'ok','✅ NostraCUENTA creada correctamente. Coordinación debe activar tu acceso para usar todos los beneficios.');
-
-    if(loginForm && loginForm.elements.email) loginForm.elements.email.value = username;
+    if(!verified.token)throw new Error('Primero valida tu correo con Microsoft 365.');
+    if(!validUsername(username))throw new Error('Usuario corto inválido. Usa 5 a 20 caracteres: letras, números, punto o guion bajo.');
+    if(name.length<5||name.length>80)throw new Error('Escribe nombres y apellidos completos (máximo 80 caracteres).');
+    if(!validPass(pass)||pass.length>128)throw new Error('La contraseña debe tener de 8 a 128 caracteres, una mayúscula, una minúscula y un número.');
+    msg(activateMsg,'info','Verificando que el correo no tenga otra NostraCUENTA...');
+    await accountApi(verified.token,'register',{username,name,password:pass,role:'student',detail:'NostraCUENTA'});
+    msg(activateMsg,'ok','✅ NostraCUENTA creada correctamente. Coordinación debe activar tu acceso.');
+    if(loginForm?.elements.email)loginForm.elements.email.value=username;
     activateForm.reset();
-    verified = { email:'', name:'' };
-
-    setTimeout(() => {
-      showFlow('ingresar');
-      msg(loginMsg,'info','Tu cuenta ya fue creada. Ingresa cuando Coordinación active tu acceso.');
-    }, 1200);
+    verified={email:'',name:'',token:''};
+    setTimeout(()=>{showFlow('ingresar');msg(loginMsg,'info','Tu cuenta ya fue creada. Ingresa cuando Coordinación active tu acceso.');},1200);
   }catch(err){
-    console.error('Error creando NostraCUENTA:', err);
-    msg(activateMsg,'err','❌ ' + authError(err));
+    if(['CORREO_REGISTRADO','MICROSOFT_EXPIRADO','SESION_INVALIDA'].includes(err.code))verified={email:'',name:'',token:''};
+    msg(activateMsg,'err','❌ '+authError(err));
   }finally{
-    activationInProgress = false;
-    if(submitBtn) submitBtn.disabled = false;
+    activationInProgress=false;
+    if(submitBtn)submitBtn.disabled=false;
   }
 }
 
