@@ -42,7 +42,7 @@ function rosterRows(enrollments, marks, staff=[]) {
 }
 const MODES = new Set(['entrada','salida','entrada_salida']);
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
-function normalizePersonalRule(input) {
+function normalizeRuleFields(input) {
   if (!input || typeof input!=='object' || Array.isArray(input)) return null;
   const { horaIngreso, toleranciaMinutos, modoRegistro } = input;
   if (!(horaIngreso===null || (typeof horaIngreso==='string' && CLOCK.test(horaIngreso))) ||
@@ -50,13 +50,29 @@ function normalizePersonalRule(input) {
       !(modoRegistro===null || MODES.has(modoRegistro))) return null;
   return {horaIngreso,toleranciaMinutos,modoRegistro};
 }
-function effectiveRule(general, role, personal) {
+function normalizePersonalRule(input) {
+  const rule=normalizeRuleFields(input);
+  if(!rule) return null;
+  if(input.semana===undefined) return rule; // compatibilidad con reglas ya guardadas
+  if(!input.semana || typeof input.semana!=='object' || Array.isArray(input.semana))return null;
+  const semana={};
+  for(const [day,value] of Object.entries(input.semana)){
+    if(!/^[0-6]$/.test(day)||typeof value?.sinHorario!=='boolean')return null;
+    const fields=normalizeRuleFields(value);
+    if(!fields)return null;
+    if(value.sinHorario && Object.values(fields).some(v=>v!==null))return null;
+    if(value.sinHorario||Object.values(fields).some(v=>v!==null))semana[day]={...fields,sinHorario:value.sinHorario};
+  }
+  return {...rule,semana};
+}
+function effectiveRule(general, role, personal, weekday) {
   const base = role?.activo ? role : null;
   const override = normalizePersonalRule(personal);
+  const day=Number.isInteger(weekday)&&weekday>=0&&weekday<=6?override?.semana?.[String(weekday)]:null;
   return {activo:true,
-    horaIngreso:override?.horaIngreso ?? base?.horaIngreso ?? general.horaGeneral,
-    toleranciaMinutos:override?.toleranciaMinutos ?? base?.toleranciaMinutos ?? general.toleranciaGeneral,
-    modoRegistro:override?.modoRegistro ?? (base?.modoRegistro || general.modoRegistro)
+    horaIngreso:day?.sinHorario?'':(day?.horaIngreso ?? override?.horaIngreso ?? base?.horaIngreso ?? general.horaGeneral),
+    toleranciaMinutos:day?.toleranciaMinutos ?? override?.toleranciaMinutos ?? base?.toleranciaMinutos ?? general.toleranciaGeneral,
+    modoRegistro:day?.modoRegistro ?? override?.modoRegistro ?? (base?.modoRegistro || general.modoRegistro)
   };
 }
 module.exports = { eligibleEnrollment, rosterRows, staffPerson, normalizePersonalRule, effectiveRule };
