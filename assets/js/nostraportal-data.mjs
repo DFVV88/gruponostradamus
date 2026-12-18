@@ -155,11 +155,28 @@ function renderLinked(data,user){
   const root=$('nostraportal-body'),lab=$('nostralab');
   if(!root||!lab)return;
   const details=el('div','np-personal-sections');
-  const at=lineSection('Mis asistencias','Registros existentes de entrada, salida y tardanza. No se calculan faltas sin un cronograma de clases validado.');
+  const at=lineSection('Mis asistencias','Marcaciones de entrada, salida y tardanza consultadas por el portal (hasta 120). No se calculan faltas sin un cronograma validado.');
   at.id='np-asistencias-detalle';
-  at.append(attendance.length?
-    table(['Fecha','Entrada','Salida','Estado','Tardanza'],attendance.slice(0,25).map(x=>[x.fecha,x.entrada||'—',x.salida||'—',statusLabel(x.estado),x.estado==='tardanza'?(x.minutosTardanza||0)+' min':'—'])):
-    el('p','np-empty','Todavía no encontramos registros de asistencia para tu ficha.'));
+  if(attendance.length){
+    const controls=el('div','np-portal-fields');
+    const monthLabel=el('label','np-portal-field','Mes');
+    const month=el('select');month.setAttribute('aria-label','Mes de asistencia');month.add(new Option('Todos los meses',''));
+    [...new Set(attendance.map(r=>r.fecha.slice(0,7)))].sort().reverse().forEach(v=>month.add(new Option(v,v)));
+    monthLabel.append(month);
+    const statusField=el('label','np-portal-field','Estado');
+    const status=el('select');status.setAttribute('aria-label','Estado de asistencia');
+    [['Todos',''],['Puntual','puntual'],['Tardanza','tardanza']].forEach(([name,value])=>status.add(new Option(name,value)));
+    statusField.append(status);controls.append(monthLabel,statusField);
+    const totals=el('p','np-empty');totals.setAttribute('aria-live','polite');
+    const results=el('div');
+    function refreshAttendance(){
+      const rows=attendance.filter(r=>(!month.value||r.fecha.startsWith(month.value))&&(!status.value||r.estado===status.value));
+      totals.textContent=rows.length+' marcaciones · '+rows.filter(r=>r.estado==='puntual').length+' puntuales · '+rows.filter(r=>r.estado==='tardanza').length+' tardanzas';
+      results.replaceChildren(rows.length?table(['Fecha','Entrada','Salida','Estado','Tardanza'],rows.map(x=>[x.fecha,x.entrada||'—',x.salida||'—',statusLabel(x.estado),x.estado==='tardanza'?(x.minutosTardanza||0)+' min':'—'])):el('p','np-empty','Sin marcaciones para este filtro.'));
+    }
+    month.addEventListener('change',refreshAttendance);status.addEventListener('change',refreshAttendance);
+    at.append(controls,totals,results);refreshAttendance();
+  }else at.append(el('p','np-empty','Todavía no encontramos registros de asistencia para tu ficha.'));
   details.append(at);
   const pay=lineSection('Mis cuotas','Los saldos se leen del cronograma oficial. La matrícula y los abonos anteriores no se recalculan.');
   pay.id='np-cuotas-detalle';
