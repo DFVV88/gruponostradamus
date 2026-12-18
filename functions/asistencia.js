@@ -7,6 +7,8 @@ const { getApps, getApp, initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { PublicError, clean, bodyOf, requirePost, send } = require('./lib/common');
+const { isEnrolled } = require('./lib/nostraportal-policy');
+const { rosterRows, eligibleEnrollment } = require('./lib/asistencia-roster');
 
 const app = getApps().length ? getApp() : initializeApp();
 const db = getFirestore(app);
@@ -102,7 +104,7 @@ async function requireAdmin(req) {
   if (!match) throw new PublicError(401, 'LOGIN_REQUERIDO', 'Debes iniciar sesión como administrador.');
   let decoded;
   try {
-    decoded = await adminAuth.verifyIdToken(match[1]);
+    decoded = await adminAuth.verifyIdToken(match[1], true);
   } catch (_) {
     throw new PublicError(401, 'SESION_INVALIDA', 'La sesión administrativa ya no es válida.');
   }
@@ -284,21 +286,22 @@ async function createDeviceLink(dni, person, req) {
   return deviceToken;
 }
 
-async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validatedToken = null) {
-  const tokenInfo = validatedToken || await validateToken(token);
+async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validatedToken = null, adminEntry = null) {
+  const tokenInfo = adminEntry ? null : (validatedToken || await validateToken(token));
   const config = await getGeneralConfig();
   if (!config.activo) throw new PublicError(503, 'ASISTENCIA_PAUSADA', 'El registro de asistencia está temporalmente pausado.');
 
-  const [person, rules] = await Promise.all([resolvePerson(dni), getRules()]);
+  const [person, rules] = await Promise.all([adminEntry ? adminEntry.person : resolvePerson(dni), getRules()]);
   const provisionalId = person ? '' : await upsertProvisional(dni);
   const type = person ? person.tipo : '';
   const rule = type && rules[type] ? rules[type] : null;
   const clock = limaClock();
+  if (adminEntry && adminEntry.date !== clock.fecha) throw new PublicError(409, 'FECHA_CAMBIADA', 'Actualiza la lista de hoy antes de registrar.');
   const timing = attendanceStatus(clock, rule, config);
   const recordId = hash(`${clock.fecha}|${dni}`);
   const ref = db.collection('asistencia_registros').doc(recordId);
   const now = Timestamp.now();
-  const mode = (rule && rule.modoRegistro) || config.modoRegistro;
+  const mode = adminEntry ? 'entrada' : ((rule && rule.modoRegistro) || config.modoRegistro);
 
   const result = await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
@@ -318,8 +321,9 @@ async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validat
         estadoVinculacion: person ? 'vinculado' : 'pendiente',
         ciclo: person ? person.ciclo : '',
         detalle: person ? person.detalle : '',
-        sede: safeText(tokenInfo.data.sede || config.sede, 100),
+        sede: safeText(tokenInfo?.data.sede || config.sede, 100),
         fuenteRegistro: sourceRegistro,
+        ...(adminEntry ? { registradoPorUid: adminEntry.uid } : {}),
         entradaAt: now,
         entradaHora: clock.horaCompleta,
         salidaAt: null,
@@ -334,11 +338,12 @@ async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validat
         updatedAt: FieldValue.serverTimestamp()
       };
       tx.set(ref, data);
-      tx.update(tokenInfo.ref, { usos: FieldValue.increment(1), lastUsedAt: FieldValue.serverTimestamp() });
+      if (tokenInfo) tx.update(tokenInfo.ref, { usos: FieldValue.increment(1), lastUsedAt: FieldValue.serverTimestamp() });
       return { movimiento: 'entrada', duplicate: false, data };
     }
 
     const current = snap.data();
+    if (adminEntry) return { movimiento: 'duplicado', duplicate: true, data: current };
     const entryMs = current.entradaAt && typeof current.entradaAt.toMillis === 'function' ? current.entradaAt.toMillis() : now.toMillis();
     const elapsedMinutes = Math.max(0, Math.floor((now.toMillis() - entryMs) / 60000));
 
@@ -358,7 +363,7 @@ async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validat
         salidaHora: clock.horaCompleta,
         updatedAt: FieldValue.serverTimestamp()
       });
-      tx.update(tokenInfo.ref, { usos: FieldValue.increment(1), lastUsedAt: FieldValue.serverTimestamp() });
+      if (tokenInfo) tx.update(tokenInfo.ref, { usos: FieldValue.increment(1), lastUsedAt: FieldValue.serverTimestamp() });
       return { movimiento: 'salida', duplicate: false, data: { ...current, salidaHora: clock.horaCompleta } };
     }
 
@@ -371,7 +376,7 @@ async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validat
         salidaHora: clock.horaCompleta,
         updatedAt: FieldValue.serverTimestamp()
       });
-      tx.update(tokenInfo.ref, { usos: FieldValue.increment(1), lastUsedAt: FieldValue.serverTimestamp() });
+      if (tokenInfo) tx.update(tokenInfo.ref, { usos: FieldValue.increment(1), lastUsedAt: FieldValue.serverTimestamp() });
       return { movimiento: 'salida', duplicate: false, data: { ...current, salidaHora: clock.horaCompleta } };
     }
     return { movimiento: 'duplicado', duplicate: true, data: current };
@@ -576,12 +581,43 @@ async function crossPending(admin) {
   return { revisados: pendingSnap.size, vinculados: linked, pendientes: stillPending };
 }
 
+async function studentRoster() {
+  const date = limaClock().fecha;
+  const [approved, enrolled, marks] = await Promise.all([
+    db.collection('preinscripciones').where('matriculaAprobada', '==', true).limit(1001).get(),
+    db.collection('preinscripciones').where('estado', '==', 'matriculado').limit(1001).get(),
+    db.collection('asistencia_registros').where('fecha', '==', date).limit(1501).get()
+  ]);
+  const incomplete = approved.size > 1000 || enrolled.size > 1000 || marks.size > 1500;
+  const unique = new Map([...approved.docs, ...enrolled.docs].map(doc => [doc.id, { id: doc.id, data: doc.data() }]));
+  return { date, incomplete, rows: rosterRows([...unique.values()], marks.docs.map(doc => doc.data())) };
+}
+
+async function registerStudentEntry(body, admin) {
+  if (body.date !== limaClock().fecha)
+    throw new PublicError(409, 'FECHA_CAMBIADA', 'Actualiza la lista de hoy antes de registrar.');
+  const id = clean(body.enrollmentId);
+  if (!/^[A-Za-z0-9_-]{1,180}$/.test(id))
+    throw new PublicError(400, 'FICHA_INVALIDA', 'Selecciona una ficha de matrícula válida.');
+  const snap = await db.collection('preinscripciones').doc(id).get();
+  const data = snap.exists ? snap.data() : null;
+  if (!data || !isEnrolled(data) || !eligibleEnrollment(data))
+    throw new PublicError(409, 'MATRICULA_NO_DISPONIBLE', 'La ficha ya no es una matrícula válida para este registro.');
+  const dni = clean(data.dni);
+  const person = { id, nombre: safeText(data.nombre || 'Alumno', 140), tipo: 'alumno',
+    origen: 'preinscripciones', detalle: safeText(data.grupoId || data.turno || '', 140),
+    ciclo: safeText(data.ciclo || data.programaNombre || '', 120) };
+  return registerAttendance(dni, '', 'admin_lista', null, { person, uid: admin.uid, date: body.date });
+}
+
 exports.asistenciaAdmin = onRequest(OPTIONS, async (req, res) => {
   try {
     requirePost(req);
     const admin = await requireAdmin(req);
     const body = bodyOf(req);
     const action = clean(body.action);
+    if (action === 'student_roster') return send(res, 200, { data: await studentRoster() });
+    if (action === 'student_entry') return send(res, 200, { data: await registerStudentEntry(body, admin) });
     if (action === 'state') return send(res, 200, { data: await adminState(clean(body.date)) });
     if (action === 'save_config') return send(res, 200, { data: await saveConfig(body, admin) });
     if (action === 'create_token') return send(res, 200, { data: await createToken(admin) });
