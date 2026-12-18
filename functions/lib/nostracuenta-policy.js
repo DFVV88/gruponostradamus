@@ -38,10 +38,21 @@ function existingResult(rows,identity){
 }
 function checkReview(rows,target,action){
   if(!['activate','block','unblock','pending','rejected'].includes(action))reject(400,'ACCION_INVALIDA','Acción administrativa inválida.');
+  if(target.status==='deleting'||target.deletionPending===true)reject(409,'ELIMINACION_EN_CURSO','Esta cuenta tiene una eliminación en curso. Finalízala antes de realizar otra acción.');
   if(action!=='activate')return;
   if(blocked(target))reject(409,'CUENTA_BLOQUEADA','Desbloquea primero la cuenta y déjala pendiente.');
   if(!institutional(target.institutionalEmail))reject(409,'CORREO_INVALIDO','Revisa el correo institucional antes de aprobar la cuenta.');
   const siblings=matching(rows,{email:emailOf(target.institutionalEmail),microsoftUid:target.microsoftUid}).filter(p=>p.id!==target.id);
   if(siblings.some(p=>!blocked(p)))reject(409,'CUENTA_DUPLICADA','Hay otra cuenta no bloqueada con la misma identidad. Bloquea primero las alternativas y conserva solo la cuenta correcta.');
 }
-module.exports={DOMAIN,INTERNAL,emailOf,institutional,blocked,microsoftIdentity,validRegistration,matching,existingResult,checkReview};
+function checkDeletion(target,confirmation){
+  if(target.role!=='student'||!['pending','blocked','rejected','deleting'].includes(target.status)||target.activatedAt||target.approvedAt||target.approved===true||target.everActivated===true)
+    reject(409,'CUENTA_PROTEGIDA','Sólo se pueden eliminar solicitudes de alumno que nunca fueron aprobadas.');
+  const username=emailOf(target.username||target.usernameLower);
+  if(!/^[a-z0-9._]{5,20}$/.test(username)||confirmation!==username||!institutional(target.institutionalEmail))
+    reject(400,'CONFIRMACION_INVALIDA','Escribe exactamente el usuario corto de la solicitud que quieres eliminar.');
+  if(target.authEmail&&emailOf(target.authEmail)!==username+INTERNAL)
+    reject(409,'CREDENCIAL_PROTEGIDA','La credencial no corresponde al usuario corto. Solicita revisión técnica.');
+  return username;
+}
+module.exports={checkDeletion,DOMAIN,INTERNAL,emailOf,institutional,blocked,microsoftIdentity,validRegistration,matching,existingResult,checkReview};

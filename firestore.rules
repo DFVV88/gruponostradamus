@@ -381,9 +381,10 @@ service cloud.firestore {
       allow update: if isAdmin()
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'uid','username','usernameLower','authEmail','institutionalEmail',
-          'microsoftUid','microsoftVerified','role','roleLabel','status','blocked'
+          'microsoftUid','microsoftVerified','role','roleLabel','status','blocked',
+          'deletionPending','activatedAt','approvedAt','everActivated'
         ]);
-      allow delete: if isAdmin();
+      allow delete: if false;
     }
     match /usernames/{username} {
       allow read: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
@@ -394,6 +395,10 @@ service cloud.firestore {
     }
     match /nostracuenta_microsoft_reservas/{id} {
       allow read, write: if false;
+    }
+    match /nostracuenta_eliminaciones/{uid} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     /*

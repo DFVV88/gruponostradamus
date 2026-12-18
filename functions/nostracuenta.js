@@ -93,7 +93,7 @@ async function review(token,body){
     policy.checkReview(rows,target,action);
     const stamp=FieldValue.serverTimestamp();
     const patch={updatedAt:stamp,reviewedAt:stamp,reviewedBy:token.email};
-    if(action==='activate')Object.assign(patch,{status:'active',blocked:false,activatedAt:stamp,approvedAt:stamp});
+    if(action==='activate')Object.assign(patch,{status:'active',blocked:false,activatedAt:stamp,approvedAt:stamp,everActivated:true});
     else if(action==='block')Object.assign(patch,{status:'blocked',blocked:true,blockedAt:stamp});
     else if(action==='rejected')Object.assign(patch,{status:'rejected',blocked:true,blockedAt:stamp});
     else Object.assign(patch,{status:'pending',blocked:false,...(action==='unblock'?{unblockedAt:stamp}:{})});
@@ -101,11 +101,63 @@ async function review(token,body){
   });
   return {updated:true};
 }
+// Deletion is intentionally limited to unapproved student requests. Academic records
+// are never deleted. The durable audit/lock makes failures retryable, not destructive to siblings.
+async function deleteRequest(token,body){
+  if(token.email_verified!==true||policy.emailOf(token.email)!==ADMIN_EMAIL)err(403,'NO_AUTORIZADO','Se requiere una sesión administrativa.');
+  const uid=typeof body.uid==='string'?body.uid.trim():'';
+  if(!/^[A-Za-z0-9_-]{1,128}$/.test(uid)||uid===token.uid)err(400,'DATOS_INVALIDOS','Cuenta inválida.');
+  const ref=users.doc(uid),audit=db.collection('nostracuenta_eliminaciones').doc(uid);
+  const references=[
+    db.collection('nostraportal_vinculos').doc(uid),
+    db.collection('nostraportal_vinculos_inversos').where('uid','==',uid).limit(1),
+    db.collection('reportes_alumnos').doc(uid),
+    db.collection('reportes_alumnos').doc(uid).collection('documentos').limit(1),
+    db.collection('finanzas_docentes').where('userUid','==',uid).limit(1)
+  ];
+  let credential;
+  try{credential=await auth.getUser(uid);}catch(error){if(error?.code!=='auth/user-not-found')throw error;}
+  const username=await db.runTransaction(async tx=>{
+    const [p,a,...links]=await Promise.all([tx.get(ref),tx.get(audit),...references.map(r=>tx.get(r))]);
+    if(!p.exists){
+      if(a.exists&&a.data().state==='deleted'&&a.data().username===body.confirmUsername)return null;
+      err(404,'NO_EXISTE','La solicitud no existe.');
+    }
+    const name=policy.checkDeletion(p.data(),body.confirmUsername);
+    if(links.some(x=>x.exists||x.docs?.length)||p.data().preinscripcionId||p.data().matriculaId||p.data().dni||p.data().confirmedDni)
+      err(409,'DATOS_ACADEMICOS','Esta cuenta tiene datos o vínculos académicos y no puede eliminarse desde aquí.');
+    if(credential&&(policy.emailOf(credential.email)!==name+policy.INTERNAL||(credential.providerData||[]).some(x=>x.providerId!=='password')))
+      err(409,'CREDENCIAL_PROTEGIDA','La credencial no es una NostraCUENTA corta independiente. No se ha eliminado nada.');
+    if(a.exists&&(a.data().state!=='deleting'||a.data().username!==name||p.data().status!=='deleting'))
+      err(409,'AUDITORIA_INCONSISTENTE','La solicitud requiere revisión técnica.');
+    if(!a.exists){
+      const stamp=FieldValue.serverTimestamp();
+      tx.create(audit,{uid,username:name,state:'deleting',requestedBy:token.email,requestedAt:stamp,previousStatus:p.data().status});
+      tx.update(ref,{status:'deleting',blocked:true,deletionPending:true,updatedAt:stamp});
+    }
+    return name;
+  });
+  if(username===null)return {deleted:true};
+  // A missing Auth user is safe: either an orphaned request or a retry after Auth deletion.
+  try{await auth.deleteUser(uid);}catch(error){if(error?.code!=='auth/user-not-found')throw error;}
+  await db.runTransaction(async tx=>{
+    const ownership=['usernames','nostracuenta_email_reservas','nostracuenta_microsoft_reservas'].map(name=>db.collection(name).where('uid','==',uid));
+    const [p,a,...locks]=await Promise.all([tx.get(ref),tx.get(audit),...ownership.map(r=>tx.get(r))]);
+    if(!p.exists&&a.exists&&a.data().state==='deleted')return;
+    if(!p.exists||!a.exists||a.data().state!=='deleting'||p.data().status!=='deleting'||a.data().username!==username)
+      err(409,'ELIMINACION_INCONSISTENTE','El registro requiere revisión técnica; no se liberaron reservas ajenas.');
+    for(const snap of locks)for(const lock of snap.docs)if(lock.data().uid===uid)tx.delete(lock.ref);
+    tx.delete(ref);
+    tx.update(audit,{state:'deleted',deletedAt:FieldValue.serverTimestamp(),deletedBy:token.email});
+  });
+  return {deleted:true};
+}
 exports.nostraCuentaApi=onRequest(OPTIONS,async(req,res)=>{
   res.set('Cache-Control','no-store');
   try{
     requirePost(req);
     const body=bodyOf(req),token=await tokenOf(req);
+    if(body.action==='deleteRequest')return send(res,200,await deleteRequest(token,body));
     if(body.action==='review')return send(res,200,await review(token,body));
     if(!['inspect','register'].includes(body.action))err(400,'ACCION_INVALIDA','Acción inválida.');
     const user=await auth.getUser(token.uid),identity=policy.microsoftIdentity(token,user);
