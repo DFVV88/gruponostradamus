@@ -28,6 +28,7 @@ let qrCountdownTimer = null;
 let tokenGeneration = false;
 let stateLoading = false;
 let roster = null, rosterBusy = false, rosterGeneration = 0;
+let selectedPersonalRule = null, personalRuleBusy = false, personalRuleGeneration = 0;
 
 function localDate(){
   const now = new Date();
@@ -622,11 +623,14 @@ function renderRoster(){
     const cells=[r.nombre+' · DNI '+r.dni,[({alumno:'Alumno',docente:'Docente',administrativo:'Administrativo'})[r.tipo],r.ciclo,r.turno,r.grupo,r.detalle].filter(Boolean).join(' / ')||'—',r.entrada||'—',r.salida||'—',r.registrado?(r.estado==='tardanza'?'Tardanza · '+r.minutosTardanza+' min':r.estado==='puntual'?'Puntual':'Registrado'):'Sin marcación'];
     for(const value of cells){const td=document.createElement('td');td.textContent=value;tr.append(td);}
     const td=document.createElement('td');
+    const actions=document.createElement('div'); actions.className='roster-actions';
     if(!r.registrado){
       const button=document.createElement('button');button.type='button';button.className='btn btn-green';button.textContent='Registrar entrada';
       button.disabled=rosterBusy || roster.date!==localDate();
-      button.addEventListener('click',()=>markRoster(r));td.append(button);
-    }else td.textContent='✓ Registrado';
+      button.addEventListener('click',()=>markRoster(r));actions.append(button);
+    }else {const label=document.createElement('span');label.textContent='✓ Registrado';actions.append(label);}
+    const configure=document.createElement('button');configure.type='button';configure.className='btn btn-light';configure.textContent='Configurar';configure.disabled=rosterBusy;
+    configure.addEventListener('click',()=>openPersonalRule(r));actions.append(configure);td.append(actions);
     tr.append(td);$('roster-body').append(tr);
   }
   if(!data.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='empty';td.textContent='Sin personas para los filtros seleccionados.';tr.append(td);$('roster-body').append(tr);}
@@ -661,7 +665,53 @@ async function markRoster(row){
   }catch(e){message('roster-msg','err',e.message);}
   finally{rosterBusy=false;$('roster-load').disabled=false;renderRoster();}
 }
+function personalRuleControls(enabled){
+  for(const id of ['personal-rule-hour','personal-rule-tolerance','personal-rule-mode','personal-rule-save','personal-rule-reset']) $(id).disabled=!enabled;
+}
+function personalPayload(row){return {personId:row.id,source:row.origen};}
+function applyPersonalRuleFields(rule){
+  $('personal-rule-hour').value=rule?.horaIngreso ?? '';
+  $('personal-rule-tolerance').value=rule?.toleranciaMinutos ?? '';
+  $('personal-rule-mode').value=rule?.modoRegistro ?? '';
+}
+const modeLabel=mode=>({entrada:'Solo entrada',salida:'Solo salida',entrada_salida:'Entrada y salida'})[mode]||'General';
+async function openPersonalRule(row){
+  if(!currentUser || personalRuleBusy || $('personal-rule-dialog').open)return;
+  selectedPersonalRule=row;const generation=++personalRuleGeneration;
+  $('personal-rule-name').textContent=row.nombre+' · '+row.tipo;
+  $('personal-rule-default').textContent='Consultando reglas vigentes…';applyPersonalRuleFields(null);clearMessage('personal-rule-msg');personalRuleControls(false);
+  $('personal-rule-dialog').showModal();
+  personalRuleBusy=true;
+  try{
+    const result=await adminApi('get_person_rule',personalPayload(row));
+    if(generation!==personalRuleGeneration || !currentUser)return;
+    const base=result.predeterminado;
+    $('personal-rule-default').textContent='Reglas heredadas: '+base.horaIngreso+' · '+base.toleranciaMinutos+' min · '+modeLabel(base.modoRegistro);
+    applyPersonalRuleFields(result.personal);personalRuleControls(true);
+  }catch(error){if(generation===personalRuleGeneration)message('personal-rule-msg','err',error.message);}
+  finally{personalRuleBusy=false;}
+}
+async function savePersonalRule(reset=false){
+  if(!selectedPersonalRule || personalRuleBusy || !currentUser)return;
+  const generation=personalRuleGeneration,tolerance=$('personal-rule-tolerance').value;
+  if(reset && !confirm('¿Restablecer las reglas heredadas para esta persona?'))return;
+  const personal=reset?{horaIngreso:null,toleranciaMinutos:null,modoRegistro:null}:{
+    horaIngreso:$('personal-rule-hour').value||null,toleranciaMinutos:tolerance===''?null:Number(tolerance),modoRegistro:$('personal-rule-mode').value||null};
+  if(!reset && ! $('personal-rule-form').reportValidity())return;
+  personalRuleBusy=true;personalRuleControls(false);clearMessage('personal-rule-msg');
+  try{
+    await adminApi('save_person_rule',{...personalPayload(selectedPersonalRule),personal});
+    if(generation!==personalRuleGeneration || !currentUser)return;
+    applyPersonalRuleFields(personal);
+    message('personal-rule-msg','ok',reset?'Reglas generales restablecidas.':'Configuración individual guardada.');
+  }catch(error){if(generation===personalRuleGeneration)message('personal-rule-msg','err',error.message);}
+  finally{personalRuleBusy=false;if(generation===personalRuleGeneration)personalRuleControls(true);}
+}
 function bind(){
+  $('personal-rule-close').addEventListener('click',()=>$('personal-rule-dialog').close());
+  $('personal-rule-dialog').addEventListener('close',()=>{selectedPersonalRule=null;personalRuleGeneration++;personalRuleControls(false);});
+  $('personal-rule-form').addEventListener('submit',event=>{event.preventDefault();savePersonalRule();});
+  $('personal-rule-reset').addEventListener('click',()=>savePersonalRule(true));
   $('roster-load').addEventListener('click',loadRoster);
   ['roster-search','roster-type','roster-cycle','roster-shift','roster-group','roster-status'].forEach(id=>$(id).addEventListener(id==='roster-search'?'input':'change',renderRoster));
   $('login-btn').addEventListener('click',async () => {
@@ -723,6 +773,8 @@ onAuthStateChanged(auth,async user => {
   if(!currentUser){
     state = null;
     rosterGeneration++; roster=null;
+    if($('personal-rule-dialog').open)$('personal-rule-dialog').close();
+    selectedPersonalRule=null;personalRuleGeneration++;
     $('roster-body').replaceChildren(); $('roster-summary').textContent='Carga la lista para empezar.';
     currentToken = null;
     if(qrTimer) clearTimeout(qrTimer);
