@@ -5,15 +5,39 @@ function eligibleEnrollment(d) {
   return !!d && isEnrolled(d) && DNI.test(String(d.dni || '')) && d.activo !== false &&
     !excluded.has(String(d.estado || '').toLowerCase());
 }
-function rosterRows(enrollments, marks) {
+function staffPerson(source, id, d) {
+  if (!d || d.activo === false || excluded.has(String(d.estado || '').toLowerCase())) return null;
+  const directory = source === 'asistencia_personas';
+  if (!directory && source !== 'finanzas_docentes') return null;
+  const tipo = directory ? d.tipo : 'docente';
+  if (!['docente','administrativo'].includes(tipo)) return null;
+  const dni = String(directory ? d.dni || '' : d.numeroDocumento || '');
+  if (!DNI.test(dni)) return null;
+  return { id, dni, tipo, origen: source, nombre: text(d.nombre || (tipo==='docente'?'Docente':'Personal'),140),
+    detalle: text(directory ? (d.detalle || d.cargo || d.grupo) : d.cursoPrincipal,140),
+    ciclo: text(d.ciclo,110), turno: text(d.turno,80), grupo: text(d.grupo || d.grupoId,100) };
+}
+function markFields(mark) {
+  return { entrada: text(mark?.entradaHora,12), salida: text(mark?.salidaHora,12),
+    registrado: !!mark, estado: text(mark?.estado,30), minutosTardanza: Number(mark?.minutosTardanza)||0 };
+}
+function rosterRows(enrollments, marks, staff=[]) {
   const byDni = new Map(marks.map(m => [String(m.dni), m]));
-  return enrollments.filter(({data}) => eligibleEnrollment(data)).map(({id,data:d}) => {
+  const students = enrollments.filter(({data}) => eligibleEnrollment(data)).map(({id,data:d}) => {
     const mark = byDni.get(String(d.dni));
-    return { id, dni: String(d.dni), nombre: text(d.nombre || 'Alumno',140),
+    return { id, origen:'preinscripciones', tipo:'alumno', dni: String(d.dni), nombre: text(d.nombre || 'Alumno',140),
       ciclo: text(d.ciclo || d.programaNombre || d.programaId,110),
       turno: text(d.turno,80), grupo: text(d.grupoId || d.salon,100),
-      entrada: text(mark?.entradaHora,12), salida: text(mark?.salidaHora,12),
-      registrado: !!mark, estado: text(mark?.estado,30), minutosTardanza: Number(mark?.minutosTardanza)||0 };
-  }).sort((a,b) => a.nombre.localeCompare(b.nombre,'es') || a.id.localeCompare(b.id));
+      ...markFields(mark) };
+  });
+  const staffByDni = new Map();
+  for (const {source,id,data} of staff) {
+    const person = staffPerson(source,id,data);
+    if (!person) continue;
+    const previous = staffByDni.get(person.dni);
+    if (!previous || (source==='asistencia_personas' && previous.origen!=='asistencia_personas')) staffByDni.set(person.dni,person);
+  }
+  return [...students,...[...staffByDni.values()].map(person=>({...person,...markFields(byDni.get(person.dni))}))]
+    .sort((a,b) => a.nombre.localeCompare(b.nombre,'es') || a.id.localeCompare(b.id));
 }
-module.exports = { eligibleEnrollment, rosterRows };
+module.exports = { eligibleEnrollment, rosterRows, staffPerson };
