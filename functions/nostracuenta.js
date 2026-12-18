@@ -101,7 +101,7 @@ async function review(token,body){
   });
   return {updated:true};
 }
-// Deletion is intentionally limited to unapproved student requests. Academic records
+// Formerly approved duplicates require a verified surviving account. Academic records
 // are never deleted. The durable audit/lock makes failures retryable, not destructive to siblings.
 async function deleteRequest(token,body){
   if(token.email_verified!==true||policy.emailOf(token.email)!==ADMIN_EMAIL)err(403,'NO_AUTORIZADO','Se requiere una sesión administrativa.');
@@ -115,24 +115,44 @@ async function deleteRequest(token,body){
     db.collection('reportes_alumnos').doc(uid).collection('documentos').limit(1),
     db.collection('finanzas_docentes').where('userUid','==',uid).limit(1)
   ];
-  let credential;
+  const previousAudit=await audit.get();
+  const priorRetained=previousAudit.exists&&previousAudit.data().state==='deleting'?previousAudit.data().retainedUid:'';
+  const requestedRetained=typeof body.retainUid==='string'?body.retainUid.trim():'';
+  const retainUid=priorRetained||requestedRetained;
+  if((retainUid&&!/^[A-Za-z0-9_-]{1,128}$/.test(retainUid))||retainUid===uid||(priorRetained&&requestedRetained&&priorRetained!==requestedRetained))
+    err(400,'CONSERVAR_CUENTA','Selecciona una cuenta diferente para conservar. Si es un reintento, conserva la elección original.');
+  const retainedRef=retainUid?users.doc(retainUid):null;
+  const retainingAudits=db.collection('nostracuenta_eliminaciones').where('retainedUid','==',uid);
+  let credential,retainedCredential;
+  if(retainUid)try{retainedCredential=await auth.getUser(retainUid);}catch(error){if(error?.code!=='auth/user-not-found')throw error;}
   try{credential=await auth.getUser(uid);}catch(error){if(error?.code!=='auth/user-not-found')throw error;}
   const username=await db.runTransaction(async tx=>{
-    const [p,a,...links]=await Promise.all([tx.get(ref),tx.get(audit),...references.map(r=>tx.get(r))]);
+    const [p,a,retaining,retained,...links]=await Promise.all([tx.get(ref),tx.get(audit),tx.get(retainingAudits),retainedRef?tx.get(retainedRef):Promise.resolve(null),...references.map(r=>tx.get(r))]);
     if(!p.exists){
       if(a.exists&&a.data().state==='deleted'&&a.data().username===body.confirmUsername)return null;
       err(404,'NO_EXISTE','La solicitud no existe.');
     }
     const name=policy.checkDeletion(p.data(),body.confirmUsername);
+    if(retaining.docs.some(d=>d.data().state==='deleting'))
+      err(409,'CUENTA_EN_CONSERVACION','Esta cuenta está protegida mientras se elimina otra duplicada. Finaliza primero esa eliminación.');
+    // A previously approved account (or a survivor chosen in a previous cleanup)
+    // must not be deleted without an independently viable, explicitly selected sibling.
+    const target={...p.data(),id:uid};
+    const needsRetained=policy.wasApproved(target)||retaining.docs.some(d=>d.data().state==='deleted');
+    let retainedUsername='';
+    if(needsRetained||retainUid){
+      if(!retained?.exists)err(409,'CONSERVAR_CUENTA','Debes seleccionar la otra cuenta del mismo alumno que deseas conservar.');
+      retainedUsername=policy.checkRetained(target,{...retained.data(),id:retained.id},retainedCredential);
+    }
     if(links.some(x=>x.exists||x.docs?.length)||p.data().preinscripcionId||p.data().matriculaId||p.data().dni||p.data().confirmedDni)
       err(409,'DATOS_ACADEMICOS','Esta cuenta tiene datos o vínculos académicos y no puede eliminarse desde aquí.');
     if(credential&&(policy.emailOf(credential.email)!==name+policy.INTERNAL||(credential.providerData||[]).some(x=>x.providerId!=='password')))
       err(409,'CREDENCIAL_PROTEGIDA','La credencial no es una NostraCUENTA corta independiente. No se ha eliminado nada.');
-    if(a.exists&&(a.data().state!=='deleting'||a.data().username!==name||p.data().status!=='deleting'))
+    if(a.exists&&(a.data().state!=='deleting'||a.data().username!==name||p.data().status!=='deleting'||(a.data().retainedUid||'')!==(retainUid||'')))
       err(409,'AUDITORIA_INCONSISTENTE','La solicitud requiere revisión técnica.');
     if(!a.exists){
       const stamp=FieldValue.serverTimestamp();
-      tx.create(audit,{uid,username:name,state:'deleting',requestedBy:token.email,requestedAt:stamp,previousStatus:p.data().status});
+      tx.create(audit,{uid,username:name,state:'deleting',requestedBy:token.email,requestedAt:stamp,previousStatus:p.data().status,previouslyApproved:policy.wasApproved(target),...(retainUid?{retainedUid:retainUid,retainedUsername}: {})});
       tx.update(ref,{status:'deleting',blocked:true,deletionPending:true,updatedAt:stamp});
     }
     return name;

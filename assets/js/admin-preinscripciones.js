@@ -160,7 +160,7 @@ async function loadDeletionHistory(){
     if(snap.empty){body.textContent='No hay eliminaciones registradas.';return;}
     body.innerHTML='<div class="table-wrap"><table><thead><tr><th>Usuario corto</th><th>Solicitud</th><th>Estado</th><th>Administrador</th></tr></thead><tbody>'+snap.docs.map(d=>{
       const a=d.data();
-      return `<tr><td>${esc(a.username)}</td><td>${esc(formatDateTime(a.requestedAt))}</td><td>${a.state==='deleted'?badge('Eliminada','green'):badge('En curso','orange')}</td><td>${esc(a.requestedBy)}</td></tr>`;
+      return `<tr><td>${esc(a.username)}${a.retainedUsername?'<br><small>Conservada: '+esc(a.retainedUsername)+'</small>':''}</td><td>${esc(formatDateTime(a.requestedAt))}</td><td>${a.state==='deleted'?badge('Eliminada','green'):badge('En curso','orange')}</td><td>${esc(a.requestedBy)}</td></tr>`;
     }).join('')+'</tbody></table></div>';
   }catch(error){body.textContent='No se pudo consultar el historial.';}
 }
@@ -227,8 +227,13 @@ function filteredAccounts(){
   });
 }
 
+function wasAccountApproved(a){return Boolean(a.approvedAt||a.activatedAt||a.everActivated||a.approved===true);}
+function retainedCandidates(a){
+  return duplicateMatches(a,accounts).filter(x=>x.role==='student'&&['pending','active'].includes(x.status)&&!accountBlocked(x)&&!x.deletionPending);
+}
 function accountActions(account){
-  const deletionAllowed=account.role==='student'&&['pending','blocked','rejected','deleting'].includes(account.status)&&!account.approvedAt&&!account.activatedAt&&!account.everActivated&&!account.approved;
+  const previous=wasAccountApproved(account);
+  const deletionAllowed=account.role==='student'&&(account.status==='deleting'||(['pending','blocked','rejected'].includes(account.status)&&(!previous||(['pending','blocked'].includes(account.status)&&retainedCandidates(account).length>0))));
   const deletionButton=deletionAllowed?`<button class="mini" style="color:#a62121;border:1px solid #e8b7b7" data-account-action="deleteRequest" data-account-uid="${esc(account.id)}">${account.status==='deleting'?'Reintentar eliminación':'Eliminar cuenta'}</button>`:'';
   if(account.status==='deleting')return deletionButton;
   const status = getAccountStatus(account);
@@ -273,14 +278,30 @@ async function updateAccountStatus(uid, action){
   }
   if(action==='deleteRequest'){
     const username=clean(account.username||account.usernameLower).toLowerCase();
-    const confirmation=prompt('Eliminar definitivamente la solicitud de '+(account.name||username)+' (usuario: '+username+').\nNo se eliminará ninguna matrícula, asistencia, reporte ni correo Microsoft.\nEscribe exactamente el usuario corto para confirmar:');
+    const candidates=retainedCandidates(account);
+    let retain=null;
+    if(account.status!=='deleting'&&candidates.length){
+      if(candidates.length===1)retain=candidates[0];
+      else{
+        const chosen=prompt('Escribe el usuario corto que deseas CONSERVAR, entre estas cuentas:\n'+candidates.map(x=>clean(x.username||x.usernameLower)).join('\n'));
+        if(chosen===null)return;
+        retain=candidates.find(x=>clean(x.username||x.usernameLower).toLowerCase()===chosen.trim().toLowerCase());
+        if(!retain){message(document.getElementById('accounts-message'),'err','Selecciona uno de los usuarios que deseas conservar.');return;}
+      }
+    }
+    if(wasAccountApproved(account)&&account.status!=='deleting'&&!retain){
+      message(document.getElementById('accounts-message'),'err','Conserva primero otra cuenta del mismo alumno pendiente o activa.');return;
+    }
+    const retainText=retain?'\nSe conservará: '+clean(retain.username||retain.usernameLower)+'.':'';
+    const warning=wasAccountApproved(account)?'\nEsta cuenta estuvo activa. Sólo se borrará si no tiene vínculos ni datos académicos.':'';
+    const confirmation=prompt('Eliminar definitivamente la solicitud de '+(account.name||username)+' (usuario: '+username+').'+retainText+warning+'\nNo se eliminará ninguna matrícula, asistencia, reporte ni correo Microsoft.\nEscribe exactamente el usuario corto que deseas ELIMINAR para confirmar:');
     if(confirmation===null)return;
     const msg=document.getElementById('accounts-message');
     if(confirmation!==username){message(msg,'err','El usuario escrito no coincide. No se eliminó ninguna cuenta.');return;}
     try{
       accountActionBusy=true;
       message(msg,'info','Verificando vínculos y eliminando solicitud...');
-      await accountApi(await auth.currentUser.getIdToken(true),'deleteRequest',{uid,confirmUsername:confirmation});
+      await accountApi(await auth.currentUser.getIdToken(true),'deleteRequest',{uid,confirmUsername:confirmation,...(retain?{retainUid:retain.id}:{})});
       await loadAccounts();
       if(document.getElementById('account-deletion-history')?.open)await loadDeletionHistory();
       message(msg,'ok','Solicitud eliminada de NostraCUENTA y Authentication. El usuario corto se ha liberado.');
