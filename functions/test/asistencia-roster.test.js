@@ -44,3 +44,22 @@ test('reglas individuales: validación estricta, cero minutos válido y herencia
  assert.deepEqual(effectiveRule(general,{...role,activo:false},null),{activo:true,horaIngreso:'08:00',toleranciaMinutos:10,modoRegistro:'entrada'});
  assert.deepEqual(effectiveRule(general,role,{horaIngreso:null,toleranciaMinutos:null,modoRegistro:null}),{activo:true,horaIngreso:'09:00',toleranciaMinutos:5,modoRegistro:'entrada_salida'});
 });
+
+test('horario semanal: herencia por campo, cero minutos, días sin horario y validación estricta',()=>{
+ const {normalizePersonalRule,effectiveRule}=require('../lib/asistencia-roster');
+ const general={horaGeneral:'08:00',toleranciaGeneral:10,modoRegistro:'entrada'};
+ const role={activo:true,horaIngreso:'09:00',toleranciaMinutos:5,modoRegistro:'entrada_salida'};
+ const base={horaIngreso:'15:00',toleranciaMinutos:8,modoRegistro:null};
+ const empty={sinHorario:false,horaIngreso:null,toleranciaMinutos:null,modoRegistro:null};
+ const weekly={...base,semana:{1:{...empty,horaIngreso:'07:30',toleranciaMinutos:0},3:{...empty,modoRegistro:'entrada'},0:{...empty,sinHorario:true},6:empty}};
+ assert.equal(effectiveRule(general,role,weekly,1).horaIngreso,'07:30');
+ assert.equal(effectiveRule(general,role,weekly,1).toleranciaMinutos,0);
+ assert.equal(effectiveRule(general,role,weekly,1).modoRegistro,'entrada_salida');
+ assert.equal(effectiveRule(general,role,weekly,3).modoRegistro,'entrada');
+ assert.equal(effectiveRule(general,role,weekly,2).horaIngreso,'15:00');
+ assert.equal(effectiveRule(general,role,weekly,0).horaIngreso,'');
+ assert.equal(Object.hasOwn(normalizePersonalRule(weekly).semana,'6'),false);
+ assert.equal(normalizePersonalRule({...base,semana:{7:empty}}),null);
+ assert.equal(normalizePersonalRule({...base,semana:{1:{...empty,sinHorario:true,horaIngreso:'10:00'}}}),null);
+ assert.equal(normalizePersonalRule({...base,semana:[]}),null);
+});
