@@ -27,6 +27,8 @@ let qrTimer = null;
 let qrCountdownTimer = null;
 let tokenGeneration = false;
 let stateLoading = false;
+let roster = null, rosterBusy = false, rosterGeneration = 0;
+let selectedPersonalRule = null, personalRuleBusy = false, personalRuleGeneration = 0;
 
 function localDate(){
   const now = new Date();
@@ -280,11 +282,13 @@ function populateConfig(){
     card.querySelector('[data-field="hora"]').value = rule.horaIngreso || '08:00';
     card.querySelector('[data-field="tolerancia"]').value = rule.toleranciaMinutos ?? (type === 'docente' ? 5 : 10);
     card.querySelector('[data-field="activo"]').checked = rule.activo !== false;
+    card.querySelector('[data-field="modo"]').value = rule.modoRegistro || '';
   });
 }
 
 function badge(record){
   if(record.estado === 'tardanza') return `<span class="badge orange">Tardanza · ${Number(record.minutosTardanza||0)} min</span>`;
+  if(record.estado === 'sin_horario') return '<span class="badge blue">Sin horario</span>';
   if(record.estado === 'puntual') return '<span class="badge green">Puntual</span>';
   return `<span class="badge blue">${esc(record.estado || 'Registrado')}</span>`;
 }
@@ -465,7 +469,8 @@ async function saveConfig(){
     rules[type] = {
       activo:card.querySelector('[data-field="activo"]').checked,
       horaIngreso:card.querySelector('[data-field="hora"]').value,
-      toleranciaMinutos:Number(card.querySelector('[data-field="tolerancia"]').value)
+      toleranciaMinutos:Number(card.querySelector('[data-field="tolerancia"]').value),
+      modoRegistro:card.querySelector('[data-field="modo"]').value
     };
   });
   try{
@@ -493,7 +498,7 @@ async function registerManual(event){
     button.disabled = true;
     button.textContent = 'Registrando...';
     const attendance = await publicRegister(dni);
-    const name = attendance.person?.nombre || `DNI ${dni}`;
+    const name = attendance.persona?.nombre || `DNI ${dni}`;
     const stateLabel = attendance.estado === 'tardanza' ? ` · tardanza ${attendance.minutosTardanza} min` : '';
     $('manual-result').textContent = `${name}: ${attendance.movimiento} registrada a las ${attendance.hora}${stateLabel}.`;
     input.value = '';
@@ -591,7 +596,156 @@ function toggleTerminal(){
   }
 }
 
+function rosterOptions(id, values, label){
+  const select = $(id), previous = select.value;
+  select.replaceChildren(new Option(label,''));
+  [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).forEach(v=>select.add(new Option(v,v)));
+  if([...select.options].some(o=>o.value===previous)) select.value=previous;
+}
+function rosterFiltered(){
+  const term = clean($('roster-search').value).toLocaleLowerCase('es');
+  const status = $('roster-status').value;
+  return (roster?.rows || []).filter(r =>
+    (!term || (r.nombre+' '+r.dni).toLocaleLowerCase('es').includes(term)) &&
+    (!$('roster-type').value || r.tipo===$('roster-type').value) &&
+    (!$('roster-cycle').value || r.ciclo===$('roster-cycle').value) &&
+    (!$('roster-shift').value || r.turno===$('roster-shift').value) &&
+    (!$('roster-group').value || r.grupo===$('roster-group').value) &&
+    (!status || (status==='marked' ? r.registrado : !r.registrado)));
+}
+function renderRoster(){
+  if(!roster)return;
+  const data=rosterFiltered(), people=new Map(data.map(r=>[r.dni,r]));
+  const marked=[...people.values()].filter(r=>r.registrado).length;
+  $('roster-summary').textContent=roster.date+' · '+people.size+' personas únicas de las fichas filtradas · '+marked+' registrados · '+(people.size-marked)+' sin marcación'+(roster.incomplete?' · Consulta parcial: no tomar como total institucional':'');
+  $('roster-body').replaceChildren();
+  for(const r of data){
+    const tr=document.createElement('tr');
+    const cells=[r.nombre+' · DNI '+r.dni,[({alumno:'Alumno',docente:'Docente',administrativo:'Administrativo'})[r.tipo],r.ciclo,r.turno,r.grupo,r.detalle].filter(Boolean).join(' / ')||'—',r.entrada||'—',r.salida||'—',r.registrado?(r.estado==='tardanza'?'Tardanza · '+r.minutosTardanza+' min':r.estado==='puntual'?'Puntual':r.estado==='sin_horario'?'Sin horario':'Registrado'):'Sin marcación'];
+    for(const value of cells){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+    const td=document.createElement('td');
+    const actions=document.createElement('div'); actions.className='roster-actions';
+    if(!r.registrado){
+      const button=document.createElement('button');button.type='button';button.className='btn btn-green';button.textContent='Registrar entrada';
+      button.disabled=rosterBusy || roster.date!==localDate();
+      button.addEventListener('click',()=>markRoster(r));actions.append(button);
+    }else {const label=document.createElement('span');label.textContent='✓ Registrado';actions.append(label);
+      if(r.entrada&&!r.salida){const exit=document.createElement('button');exit.type='button';exit.className='btn btn-light';exit.textContent='Registrar salida';exit.disabled=rosterBusy||roster.date!==localDate();exit.addEventListener('click',()=>markRoster(r,'salida'));actions.append(exit);}}
+    const configure=document.createElement('button');configure.type='button';configure.className='btn btn-light';configure.textContent='Configurar';configure.disabled=rosterBusy;
+    configure.addEventListener('click',()=>openPersonalRule(r));actions.append(configure);td.append(actions);
+    tr.append(td);$('roster-body').append(tr);
+  }
+  if(!data.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='empty';td.textContent='Sin personas para los filtros seleccionados.';tr.append(td);$('roster-body').append(tr);}
+}
+async function fetchRoster(){
+  const generation=rosterGeneration, user=currentUser;
+  const result=await adminApi('institution_roster');
+  if(generation!==rosterGeneration || user!==currentUser)return;
+  roster=result;
+  rosterOptions('roster-cycle',roster.rows.map(r=>r.ciclo),'Todos los ciclos');
+  rosterOptions('roster-shift',roster.rows.map(r=>r.turno),'Todos los turnos');
+  rosterOptions('roster-group',roster.rows.map(r=>r.grupo),'Todos los grupos');
+}
+async function loadRoster(){
+  if(rosterBusy||!currentUser)return;
+  rosterBusy=true;$('roster-load').disabled=true;renderRoster();
+  try{await fetchRoster();clearMessage('roster-msg');}
+  catch(e){message('roster-msg','err',e.message);}
+  finally{rosterBusy=false;$('roster-load').disabled=false;renderRoster();}
+}
+async function markRoster(row,movement='entrada'){
+  if(rosterBusy||!currentUser||roster?.date!==localDate())return;
+  if(!confirm('¿Confirmas la '+movement+' presencial de '+row.nombre+' ahora?'))return;
+  const generation=rosterGeneration, user=currentUser;
+  rosterBusy=true;renderRoster();$('roster-load').disabled=true;
+  try{
+    const result=await adminApi(movement==='salida'?'institution_exit':'institution_entry',{personId:row.id,source:row.origen,date:roster.date});
+    if(generation!==rosterGeneration || user!==currentUser || !roster)return;
+    for(const r of roster.rows)if(r.dni===row.dni){r.registrado=true;if(result.movimiento==='salida')r.salida=result.hora;else if(movement==='entrada')r.entrada=result.hora;r.estado=result.estado;r.minutosTardanza=result.minutosTardanza;}
+    message('roster-msg','ok',result.duplicado?'La marcación ya existía. No se creó otra.':(movement==='salida'?'Salida registrada correctamente.':'Entrada registrada correctamente.'));
+    if(result.duplicado&&movement==='salida')await fetchRoster();
+    await loadState(localDate());
+  }catch(e){message('roster-msg','err',e.message);}
+  finally{rosterBusy=false;$('roster-load').disabled=false;renderRoster();}
+}
+const weekdays = [[1,'Lunes'],[2,'Martes'],[3,'Miércoles'],[4,'Jueves'],[5,'Viernes'],[6,'Sábado'],[0,'Domingo']];
+let personalWeekReady=false;
+function initPersonalWeek(){
+  const root=$('personal-week-rows');
+  for(const [day,label] of weekdays){
+    const row=document.createElement('div');row.className='personal-week-row';
+    // Plantilla estática: day y label provienen únicamente de weekdays.
+    row.innerHTML='<strong>'+label+'</strong><label class="day-free"><input type="checkbox" id="week-off-'+day+'">Sin horario</label><label class="field"><span>Hora de ingreso</span><input type="time" id="week-hour-'+day+'"></label><label class="field"><span>Tolerancia (min)</span><input type="number" min="0" max="120" step="1" placeholder="Heredar" id="week-tol-'+day+'"></label><label class="field day-mode"><span>Modo QR</span><select id="week-mode-'+day+'"><option value="">Heredar</option><option value="entrada">Entrada</option><option value="entrada_salida">Entrada y salida</option><option value="salida">Salida</option></select></label>';
+    root.append(row);
+    $('week-off-'+day).addEventListener('change',()=>setWeekEnabled(day));
+  }
+}
+function setWeekEnabled(day){
+  const off=$('week-off-'+day);
+  off.disabled=!personalWeekReady;
+  for(const prefix of ['week-hour-','week-tol-','week-mode-']) $(prefix+day).disabled=!personalWeekReady||off.checked;
+}
+function personalWeekPayload(){
+  const semana={};
+  for(const [day] of weekdays){
+    const off=$('week-off-'+day).checked, tol=$('week-tol-'+day).value;
+    semana[day]=off?{sinHorario:true,horaIngreso:null,toleranciaMinutos:null,modoRegistro:null}:
+      {sinHorario:false,horaIngreso:$('week-hour-'+day).value||null,toleranciaMinutos:tol===''?null:Number(tol),modoRegistro:$('week-mode-'+day).value||null};
+  }
+  return semana;
+}
+function personalRuleControls(enabled){
+  for(const id of ['personal-rule-hour','personal-rule-tolerance','personal-rule-mode','personal-rule-save','personal-rule-reset']) $(id).disabled=!enabled;
+  personalWeekReady=enabled;for(const [day] of weekdays)setWeekEnabled(day);
+}
+function personalPayload(row){return {personId:row.id,source:row.origen};}
+function applyPersonalRuleFields(rule){
+  $('personal-rule-hour').value=rule?.horaIngreso ?? '';
+  $('personal-rule-tolerance').value=rule?.toleranciaMinutos ?? '';
+  $('personal-rule-mode').value=rule?.modoRegistro ?? '';
+  for(const [day] of weekdays){const d=rule?.semana?.[day];$('week-off-'+day).checked=d?.sinHorario===true;$('week-hour-'+day).value=d?.horaIngreso??'';$('week-tol-'+day).value=d?.toleranciaMinutos??'';$('week-mode-'+day).value=d?.modoRegistro??'';setWeekEnabled(day);}
+}
+const modeLabel=mode=>({entrada:'Solo entrada',salida:'Solo salida',entrada_salida:'Entrada y salida'})[mode]||'General';
+async function openPersonalRule(row){
+  if(!currentUser || personalRuleBusy || $('personal-rule-dialog').open)return;
+  selectedPersonalRule=row;const generation=++personalRuleGeneration;
+  $('personal-rule-name').textContent=row.nombre+' · '+row.tipo;
+  $('personal-rule-default').textContent='Consultando reglas vigentes…';applyPersonalRuleFields(null);clearMessage('personal-rule-msg');personalRuleControls(false);
+  $('personal-rule-dialog').showModal();
+  personalRuleBusy=true;
+  try{
+    const result=await adminApi('get_person_rule',personalPayload(row));
+    if(generation!==personalRuleGeneration || !currentUser)return;
+    const base=result.predeterminado;
+    $('personal-rule-default').textContent='Reglas heredadas: '+base.horaIngreso+' · '+base.toleranciaMinutos+' min · '+modeLabel(base.modoRegistro);
+    applyPersonalRuleFields(result.personal);personalRuleControls(true);
+  }catch(error){if(generation===personalRuleGeneration)message('personal-rule-msg','err',error.message);}
+  finally{personalRuleBusy=false;}
+}
+async function savePersonalRule(reset=false){
+  if(!selectedPersonalRule || personalRuleBusy || !currentUser)return;
+  const generation=personalRuleGeneration,tolerance=$('personal-rule-tolerance').value;
+  if(reset && !confirm('¿Restablecer las reglas heredadas para esta persona?'))return;
+  const personal=reset?{horaIngreso:null,toleranciaMinutos:null,modoRegistro:null,semana:{}}:{
+    horaIngreso:$('personal-rule-hour').value||null,toleranciaMinutos:tolerance===''?null:Number(tolerance),modoRegistro:$('personal-rule-mode').value||null,semana:personalWeekPayload()};
+  if(!reset && ! $('personal-rule-form').reportValidity())return;
+  personalRuleBusy=true;personalRuleControls(false);clearMessage('personal-rule-msg');
+  try{
+    await adminApi('save_person_rule',{...personalPayload(selectedPersonalRule),personal});
+    if(generation!==personalRuleGeneration || !currentUser)return;
+    applyPersonalRuleFields(personal);
+    message('personal-rule-msg','ok',reset?'Reglas generales restablecidas.':'Configuración individual guardada.');
+  }catch(error){if(generation===personalRuleGeneration)message('personal-rule-msg','err',error.message);}
+  finally{personalRuleBusy=false;if(generation===personalRuleGeneration)personalRuleControls(true);}
+}
 function bind(){
+  initPersonalWeek();
+  $('personal-rule-close').addEventListener('click',()=>$('personal-rule-dialog').close());
+  $('personal-rule-dialog').addEventListener('close',()=>{selectedPersonalRule=null;personalRuleGeneration++;personalRuleControls(false);});
+  $('personal-rule-form').addEventListener('submit',event=>{event.preventDefault();savePersonalRule();});
+  $('personal-rule-reset').addEventListener('click',()=>savePersonalRule(true));
+  $('roster-load').addEventListener('click',loadRoster);
+  ['roster-search','roster-type','roster-cycle','roster-shift','roster-group','roster-status'].forEach(id=>$(id).addEventListener(id==='roster-search'?'input':'change',renderRoster));
   $('login-btn').addEventListener('click',async () => {
     clearMessage('auth-msg');
     try{ await signInWithPopup(auth,provider); }
@@ -650,6 +804,10 @@ onAuthStateChanged(auth,async user => {
   setAdminVisible(Boolean(currentUser));
   if(!currentUser){
     state = null;
+    rosterGeneration++; roster=null;
+    if($('personal-rule-dialog').open)$('personal-rule-dialog').close();
+    selectedPersonalRule=null;personalRuleGeneration++;
+    $('roster-body').replaceChildren(); $('roster-summary').textContent='Carga la lista para empezar.';
     currentToken = null;
     if(qrTimer) clearTimeout(qrTimer);
     if(qrCountdownTimer) clearInterval(qrCountdownTimer);
