@@ -27,6 +27,7 @@ let qrTimer = null;
 let qrCountdownTimer = null;
 let tokenGeneration = false;
 let stateLoading = false;
+let roster = null, rosterBusy = false, rosterGeneration = 0;
 
 function localDate(){
   const now = new Date();
@@ -493,7 +494,7 @@ async function registerManual(event){
     button.disabled = true;
     button.textContent = 'Registrando...';
     const attendance = await publicRegister(dni);
-    const name = attendance.person?.nombre || `DNI ${dni}`;
+    const name = attendance.persona?.nombre || `DNI ${dni}`;
     const stateLabel = attendance.estado === 'tardanza' ? ` · tardanza ${attendance.minutosTardanza} min` : '';
     $('manual-result').textContent = `${name}: ${attendance.movimiento} registrada a las ${attendance.hora}${stateLabel}.`;
     input.value = '';
@@ -591,7 +592,75 @@ function toggleTerminal(){
   }
 }
 
+function rosterOptions(id, values, label){
+  const select = $(id), previous = select.value;
+  select.replaceChildren(new Option(label,''));
+  [...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).forEach(v=>select.add(new Option(v,v)));
+  if([...select.options].some(o=>o.value===previous)) select.value=previous;
+}
+function rosterFiltered(){
+  const term = clean($('roster-search').value).toLocaleLowerCase('es');
+  const status = $('roster-status').value;
+  return (roster?.rows || []).filter(r =>
+    (!term || (r.nombre+' '+r.dni).toLocaleLowerCase('es').includes(term)) &&
+    (!$('roster-cycle').value || r.ciclo===$('roster-cycle').value) &&
+    (!$('roster-shift').value || r.turno===$('roster-shift').value) &&
+    (!$('roster-group').value || r.grupo===$('roster-group').value) &&
+    (!status || (status==='marked' ? r.registrado : !r.registrado)));
+}
+function renderRoster(){
+  if(!roster)return;
+  const data=rosterFiltered(), people=new Map(data.map(r=>[r.dni,r]));
+  const marked=[...people.values()].filter(r=>r.registrado).length;
+  $('roster-summary').textContent=roster.date+' · '+people.size+' alumnos únicos de las fichas filtradas · '+marked+' registrados · '+(people.size-marked)+' sin marcación'+(roster.incomplete?' · Consulta parcial: no tomar como total institucional':'');
+  $('roster-body').replaceChildren();
+  for(const r of data){
+    const tr=document.createElement('tr');
+    const cells=[r.nombre+' · DNI '+r.dni,[r.ciclo,r.turno,r.grupo].filter(Boolean).join(' / ')||'—',r.entrada||'—',r.registrado?(r.estado==='tardanza'?'Tardanza · '+r.minutosTardanza+' min':r.estado==='puntual'?'Puntual':'Registrado'):'Sin marcación'];
+    for(const value of cells){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+    const td=document.createElement('td');
+    if(!r.registrado){
+      const button=document.createElement('button');button.type='button';button.className='btn btn-green';button.textContent='Registrar entrada';
+      button.disabled=rosterBusy || roster.date!==localDate();
+      button.addEventListener('click',()=>markRoster(r));td.append(button);
+    }else td.textContent='✓ Registrado';
+    tr.append(td);$('roster-body').append(tr);
+  }
+  if(!data.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='empty';td.textContent='Sin alumnos para los filtros seleccionados.';tr.append(td);$('roster-body').append(tr);}
+}
+async function fetchRoster(){
+  const generation=rosterGeneration, user=currentUser;
+  const result=await adminApi('student_roster');
+  if(generation!==rosterGeneration || user!==currentUser)return;
+  roster=result;
+  rosterOptions('roster-cycle',roster.rows.map(r=>r.ciclo),'Todos los ciclos');
+  rosterOptions('roster-shift',roster.rows.map(r=>r.turno),'Todos los turnos');
+  rosterOptions('roster-group',roster.rows.map(r=>r.grupo),'Todos los grupos');
+}
+async function loadRoster(){
+  if(rosterBusy||!currentUser)return;
+  rosterBusy=true;$('roster-load').disabled=true;renderRoster();
+  try{await fetchRoster();clearMessage('roster-msg');}
+  catch(e){message('roster-msg','err',e.message);}
+  finally{rosterBusy=false;$('roster-load').disabled=false;renderRoster();}
+}
+async function markRoster(row){
+  if(rosterBusy||!currentUser||roster?.date!==localDate())return;
+  if(!confirm('¿Confirmas la entrada presencial de '+row.nombre+' ahora?'))return;
+  const generation=rosterGeneration, user=currentUser;
+  rosterBusy=true;renderRoster();$('roster-load').disabled=true;
+  try{
+    const result=await adminApi('student_entry',{enrollmentId:row.id,date:roster.date});
+    if(generation!==rosterGeneration || user!==currentUser || !roster)return;
+    for(const r of roster.rows)if(r.dni===row.dni){r.registrado=true;r.entrada=result.hora;r.estado=result.estado;r.minutosTardanza=result.minutosTardanza;}
+    message('roster-msg','ok',result.duplicado?'Ya existía una entrada. No se creó otra.':'Entrada registrada correctamente.');
+    await loadState(localDate());
+  }catch(e){message('roster-msg','err',e.message);}
+  finally{rosterBusy=false;$('roster-load').disabled=false;renderRoster();}
+}
 function bind(){
+  $('roster-load').addEventListener('click',loadRoster);
+  ['roster-search','roster-cycle','roster-shift','roster-group','roster-status'].forEach(id=>$(id).addEventListener(id==='roster-search'?'input':'change',renderRoster));
   $('login-btn').addEventListener('click',async () => {
     clearMessage('auth-msg');
     try{ await signInWithPopup(auth,provider); }
@@ -650,6 +719,8 @@ onAuthStateChanged(auth,async user => {
   setAdminVisible(Boolean(currentUser));
   if(!currentUser){
     state = null;
+    rosterGeneration++; roster=null;
+    $('roster-body').replaceChildren(); $('roster-summary').textContent='Carga la lista para empezar.';
     currentToken = null;
     if(qrTimer) clearTimeout(qrTimer);
     if(qrCountdownTimer) clearInterval(qrCountdownTimer);
