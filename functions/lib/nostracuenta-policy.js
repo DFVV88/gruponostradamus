@@ -45,9 +45,10 @@ function checkReview(rows,target,action){
   const siblings=matching(rows,{email:emailOf(target.institutionalEmail),microsoftUid:target.microsoftUid}).filter(p=>p.id!==target.id);
   if(siblings.some(p=>!blocked(p)))reject(409,'CUENTA_DUPLICADA','Hay otra cuenta no bloqueada con la misma identidad. Bloquea primero las alternativas y conserva solo la cuenta correcta.');
 }
+const wasApproved=p=>Boolean(p.activatedAt||p.approvedAt||p.approved===true||p.everActivated===true);
 function checkDeletion(target,confirmation){
-  if(target.role!=='student'||!['pending','blocked','rejected','deleting'].includes(target.status)||target.activatedAt||target.approvedAt||target.approved===true||target.everActivated===true)
-    reject(409,'CUENTA_PROTEGIDA','Sólo se pueden eliminar solicitudes de alumno que nunca fueron aprobadas.');
+  if(target.role!=='student'||!['pending','blocked','rejected','deleting'].includes(target.status)||(wasApproved(target)&&target.status==='rejected'))
+    reject(409,'CUENTA_PROTEGIDA','Sólo se pueden eliminar solicitudes de alumno pendientes o bloqueadas. Si está activa, pásala a pendiente primero.');
   const username=emailOf(target.username||target.usernameLower);
   if(!/^[a-z0-9._]{5,20}$/.test(username)||confirmation!==username||!institutional(target.institutionalEmail))
     reject(400,'CONFIRMACION_INVALIDA','Escribe exactamente el usuario corto de la solicitud que quieres eliminar.');
@@ -55,4 +56,14 @@ function checkDeletion(target,confirmation){
     reject(409,'CREDENCIAL_PROTEGIDA','La credencial no corresponde al usuario corto. Solicita revisión técnica.');
   return username;
 }
-module.exports={checkDeletion,DOMAIN,INTERNAL,emailOf,institutional,blocked,microsoftIdentity,validRegistration,matching,existingResult,checkReview};
+function checkRetained(target,retained,credential){
+  const username=emailOf(retained?.username||retained?.usernameLower);
+  const same=retained&&institutional(retained.institutionalEmail)&&
+    (emailOf(retained.institutionalEmail)===emailOf(target.institutionalEmail)||(target.microsoftUid&&retained.microsoftUid===target.microsoftUid));
+  if(!same||retained.id===target.id||retained.role!=='student'||!['pending','active'].includes(retained.status)||blocked(retained)||retained.deletionPending===true||
+    !/^[a-z0-9._]{5,20}$/.test(username)||!credential||credential.uid!==retained.id||credential.disabled||emailOf(credential.email)!==username+INTERNAL||
+    (credential.providerData||[]).some(p=>p.providerId!=='password'))
+    reject(409,'CONSERVAR_CUENTA','Selecciona otra NostraCUENTA del mismo alumno, pendiente o activa y con credencial válida, para conservar.');
+  return username;
+}
+module.exports={checkDeletion,checkRetained,wasApproved,DOMAIN,INTERNAL,emailOf,institutional,blocked,microsoftIdentity,validRegistration,matching,existingResult,checkReview};

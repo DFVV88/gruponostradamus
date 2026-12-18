@@ -54,3 +54,49 @@ test('protect a Microsoft-linked credential and mismatched email',async()=>{cons
 test('transient Auth failure locks review and is retryable',async()=>{const f=fake();f.seed('first01',{});f.failOnce();assert.equal((await remove(f,'first01')).status,500);assert.equal(f.docs.get('users/first01').status,'deleting');assert.equal((await f.call({action:'review',uid:'first01',reviewAction:'unblock'},'admin')).error,'ELIMINACION_EN_CURSO');assert.equal((await remove(f,'first01')).status,200);assert(!f.docs.has('users/first01'));});
 test('orphan pending request with missing Auth can be removed, sibling unaffected',async()=>{const f=fake();f.seed('first01',{});f.seed('second01',{});f.credentials.delete('first01');assert.equal((await remove(f,'first01')).status,200);assert(f.credentials.has('second01'));});
 test('concurrent activation and deletion cannot both succeed',async()=>{const f=fake();f.seed('first01',{});const result=await Promise.all([remove(f,'first01'),f.call({action:'review',uid:'first01',reviewAction:'activate'},'admin')]);assert.equal(result.filter(r=>r.status===200).length,1);});
+const removeKeeping=(f,id,retainUid)=>f.call({action:'deleteRequest',uid:id,confirmUsername:id,retainUid},'admin');
+test('historical duplicate downgraded to pending can be removed with explicit viable sibling',async()=>{
+ const f=fake();f.seed('first01',{approvedAt:111,activatedAt:111});f.seed('second01',{everActivated:true,institutionalEmail:'ALUMNO@gruponostradamus.edu.pe'});
+ assert.equal((await remove(f,'first01')).error,'CONSERVAR_CUENTA');
+ assert.equal((await removeKeeping(f,'first01','second01')).status,200);
+ assert(!f.credentials.has('first01'));assert(!f.docs.has('users/first01'));
+ assert(f.credentials.has('second01'));assert.equal(f.docs.get('nostracuenta_eliminaciones/first01').retainedUsername,'second01');
+ assert.equal((await remove(f,'second01')).error,'CONSERVAR_CUENTA');
+ assert.equal((await f.call({action:'review',uid:'second01',reviewAction:'activate'},'admin')).status,200);
+});
+test('formerly approved blocked duplicate may be removed, currently active or linked never',async()=>{
+ const f=fake();f.seed('first01',{status:'active',everActivated:true});f.seed('second01',{});
+ assert.equal((await removeKeeping(f,'first01','second01')).error,'CUENTA_PROTEGIDA');
+ await f.call({action:'review',uid:'first01',reviewAction:'block'},'admin');
+ f.docs.set('nostraportal_vinculos/first01',{preinscripcionId:'test'});
+ assert.equal((await removeKeeping(f,'first01','second01')).error,'DATOS_ACADEMICOS');
+ f.docs.delete('nostraportal_vinculos/first01');
+ assert.equal((await removeKeeping(f,'first01','second01')).status,200);
+ assert(f.credentials.has('second01'));
+});
+test('historical deletion rejects missing, mismatched, blocked, teacher or disabled survivor',async()=>{
+ for(const data of [{institutionalEmail:'otro@gruponostradamus.edu.pe'},{status:'blocked',blocked:true},{role:'teacher'},{status:'deleting',deletionPending:true}]){
+  const f=fake();f.seed('first01',{approvedAt:111});f.seed('second01',data);
+  assert.equal((await removeKeeping(f,'first01','second01')).error,'CONSERVAR_CUENTA');assert(f.credentials.has('first01'));
+ }
+ for(const state of ['missing','disabled','wrong-email']){
+  const f=fake();f.seed('first01',{everActivated:true});f.seed('second01',{});
+  if(state==='missing')f.credentials.delete('second01');else if(state==='disabled')f.credentials.get('second01').disabled=true;else f.credentials.get('second01').email='wrong@gruponostradamus.edu.pe';
+  assert.equal((await removeKeeping(f,'first01','second01')).error,'CONSERVAR_CUENTA');assert(f.credentials.has('first01'));
+ }
+});
+test('simultaneous reciprocal historical deletes preserve exactly one viable account',async()=>{
+ const f=fake();f.seed('first01',{everActivated:true});f.seed('second01',{everActivated:true});
+ const results=await Promise.all([removeKeeping(f,'first01','second01'),removeKeeping(f,'second01','first01')]);
+ assert.equal(results.filter(r=>r.status===200).length,1);
+ assert.equal(['first01','second01'].filter(id=>f.credentials.has(id)).length,1);
+});
+test('historical retry preserves selected survivor and blocks its deletion until completed',async()=>{
+ const f=fake();f.seed('first01',{everActivated:true});f.seed('second01',{});f.seed('third01',{});
+ f.failOnce();assert.equal((await removeKeeping(f,'first01','second01')).status,500);
+ assert.equal((await remove(f,'second01')).error,'CUENTA_EN_CONSERVACION');
+ assert.equal((await removeKeeping(f,'first01','third01')).error,'CONSERVAR_CUENTA');
+ assert.equal((await remove(f,'first01')).status,200);
+ assert.equal((await remove(f,'second01')).error,'CONSERVAR_CUENTA');
+ assert(f.credentials.has('second01'));
+});
