@@ -8,7 +8,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { PublicError, clean, bodyOf, requirePost, send } = require('./lib/common');
 const { isEnrolled } = require('./lib/nostraportal-policy');
-const { rosterRows, eligibleEnrollment, staffPerson } = require('./lib/asistencia-roster');
+const { rosterRows, eligibleEnrollment, staffPerson, normalizePersonalRule, effectiveRule } = require('./lib/asistencia-roster');
 
 const app = getApps().length ? getApp() : initializeApp();
 const db = getFirestore(app);
@@ -294,14 +294,16 @@ async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validat
   const [person, rules] = await Promise.all([adminEntry ? adminEntry.person : resolvePerson(dni), getRules()]);
   const provisionalId = person ? '' : await upsertProvisional(dni);
   const type = person ? person.tipo : '';
-  const rule = type && rules[type] ? rules[type] : null;
+  const roleRule = type && rules[type] ? rules[type] : null;
+  const personal = person ? await personalRuleFor(dni) : null;
+  const rule = effectiveRule(config, roleRule, personal);
   const clock = limaClock();
   if (adminEntry && adminEntry.date !== clock.fecha) throw new PublicError(409, 'FECHA_CAMBIADA', 'Actualiza la lista de hoy antes de registrar.');
   const timing = attendanceStatus(clock, rule, config);
   const recordId = hash(`${clock.fecha}|${dni}`);
   const ref = db.collection('asistencia_registros').doc(recordId);
   const now = Timestamp.now();
-  const mode = adminEntry ? 'entrada' : ((rule && rule.activo && rule.modoRegistro) || config.modoRegistro);
+  const mode = adminEntry ? 'entrada' : rule.modoRegistro;
 
   const result = await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
@@ -597,9 +599,7 @@ async function institutionalRoster() {
   return { date, incomplete, rows: rosterRows([...unique.values()], marks.docs.map(doc => doc.data()), staff) };
 }
 
-async function registerInstitutionalEntry(body, admin) {
-  if (body.date !== limaClock().fecha)
-    throw new PublicError(409, 'FECHA_CAMBIADA', 'Actualiza la lista de hoy antes de registrar.');
+async function institutionalPerson(body) {
   const id = clean(body.personId);
   const source = clean(body.source);
   if (!/^[A-Za-z0-9_-]{1,180}$/.test(id) || !['preinscripciones','asistencia_personas','finanzas_docentes'].includes(source))
@@ -618,6 +618,34 @@ async function registerInstitutionalEntry(body, admin) {
   }
   if(!person || !DNI_RE.test(dni || ''))
     throw new PublicError(409, 'PERSONA_NO_DISPONIBLE', 'La ficha ya no es válida para registrar asistencia.');
+  return { person, dni };
+}
+
+function personalRuleRef(dni) {
+  return db.collection('asistencia_reglas_personales').doc(hash(dni));
+}
+async function personalRuleFor(dni) {
+  const snap=await personalRuleRef(dni).get();
+  return snap.exists ? normalizePersonalRule(snap.data()) : null;
+}
+async function getPersonalConfig(body) {
+  const {person,dni}=await institutionalPerson(body);
+  const [config,rules,personal]=await Promise.all([getGeneralConfig(),getRules(),personalRuleFor(dni)]);
+  return {personal, efectivo:effectiveRule(config,rules[person.tipo],personal),
+    predeterminado:effectiveRule(config,rules[person.tipo],null)};
+}
+async function savePersonalConfig(body,admin) {
+  const {dni}=await institutionalPerson(body);
+  const personal=normalizePersonalRule(body.personal);
+  if(!personal) throw new PublicError(400,'REGLA_INVALIDA','Verifica hora, tolerancia y modo de registro.');
+  // Los tres campos nulos desactivan las excepciones, conservando autor y fecha de actualización.
+  await personalRuleRef(dni).set({...personal,actualizadoPorUid:admin.uid,updatedAt:FieldValue.serverTimestamp()});
+  return {personal};
+}
+async function registerInstitutionalEntry(body, admin) {
+  if (body.date !== limaClock().fecha)
+    throw new PublicError(409, 'FECHA_CAMBIADA', 'Actualiza la lista de hoy antes de registrar.');
+  const {person,dni}=await institutionalPerson(body);
   return registerAttendance(dni, '', 'admin_lista', null, { person, uid: admin.uid, date: body.date });
 }
 
@@ -628,6 +656,8 @@ exports.asistenciaAdmin = onRequest(OPTIONS, async (req, res) => {
     const body = bodyOf(req);
     const action = clean(body.action);
     if (action === 'institution_roster') return send(res, 200, { data: await institutionalRoster() });
+    if (action === 'get_person_rule') return send(res, 200, { data: await getPersonalConfig(body) });
+    if (action === 'save_person_rule') return send(res, 200, { data: await savePersonalConfig(body, admin) });
     if (action === 'institution_entry') return send(res, 200, { data: await registerInstitutionalEntry(body, admin) });
     if (action === 'state') return send(res, 200, { data: await adminState(clean(body.date)) });
     if (action === 'save_config') return send(res, 200, { data: await saveConfig(body, admin) });
