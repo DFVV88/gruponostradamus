@@ -13,7 +13,7 @@ const el=(tag,className,value)=>{
 const soles=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))?'S/ '+Number(value).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
 const solesCentimos=value=>Number.isInteger(value)&&value>=0?soles(value/100):'—';
 const cap=value=>String(value??'').trim()||'No registrado';
-const statusLabel=value=>({puntual:'Puntual',tardanza:'Tardanza',pendiente:'Pendiente',parcial:'Parcial',pagada:'Pagada',anulada:'Anulada'})[value]||cap(value);
+const statusLabel=value=>({puntual:'Puntual',tardanza:'Tardanza',sin_horario:'Sin horario',pendiente:'Pendiente',parcial:'Parcial',pagada:'Pagada',anulada:'Anulada'})[value]||cap(value);
 
 function setStatus(id,label,sub){
   const card=$(id);
@@ -165,7 +165,7 @@ function renderLinked(data,user){
     monthLabel.append(month);
     const statusField=el('label','np-portal-field','Estado');
     const status=el('select');status.setAttribute('aria-label','Estado de asistencia');
-    [['Todos',''],['Puntual','puntual'],['Tardanza','tardanza']].forEach(([name,value])=>status.add(new Option(name,value)));
+    [['Todos',''],['Puntual','puntual'],['Tardanza','tardanza'],['Sin horario','sin_horario']].forEach(([name,value])=>status.add(new Option(name,value)));
     statusField.append(status);controls.append(monthLabel,statusField);
     const totals=el('p','np-empty');totals.setAttribute('aria-live','polite');
     const results=el('div');
