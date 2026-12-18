@@ -102,6 +102,7 @@ function getAccountStatus(account){
   return 'pending';
 }
 function accountStatusBadge(account){
+  if(account?.status==='deleting')return badge('Eliminación en curso','red');
   const status = typeof account === 'string' ? account : getAccountStatus(account || {});
   if(status === 'active') return badge('Activa','green');
   if(status === 'blocked') return badge('Bloqueada','red');
@@ -136,13 +137,33 @@ function ensureAccountsPanel(){
       <button class="btn btn-blue" id="accounts-refresh-btn">Actualizar cuentas</button>
     </div>
     <div class="msg" id="accounts-message"></div>
+    <details id="account-deletion-history" style="margin:0 0 12px;color:#244251">
+      <summary style="cursor:pointer;font-weight:700">Historial de eliminaciones</summary>
+      <div id="account-deletion-history-body" style="margin-top:8px" aria-live="polite"></div>
+    </details>
     <div class="table-wrap"><table><thead><tr><th>Alumno</th><th>Usuario corto</th><th>Correo institucional</th><th>Cuenta</th><th>Datos académicos</th><th>Acciones</th></tr></thead><tbody id="account-rows"><tr><td colspan="5">Cargando...</td></tr></tbody></table></div>`;
   els.adminPanel.appendChild(panel);
   document.getElementById('account-search').addEventListener('input', renderAccountsTable);
   document.getElementById('account-filter').addEventListener('change', renderAccountsTable);
   document.getElementById('accounts-refresh-btn').addEventListener('click', loadAccounts);
+  document.getElementById('account-deletion-history').addEventListener('toggle',event=>{
+    if(event.target.open)loadDeletionHistory();
+  });
 }
 
+async function loadDeletionHistory(){
+  const body=document.getElementById('account-deletion-history-body');
+  if(!body)return;
+  body.textContent='Consultando historial...';
+  try{
+    const snap=await getDocs(query(collection(db,'nostracuenta_eliminaciones'),orderBy('requestedAt','desc'),limit(30)));
+    if(snap.empty){body.textContent='No hay eliminaciones registradas.';return;}
+    body.innerHTML='<div class="table-wrap"><table><thead><tr><th>Usuario corto</th><th>Solicitud</th><th>Estado</th><th>Administrador</th></tr></thead><tbody>'+snap.docs.map(d=>{
+      const a=d.data();
+      return `<tr><td>${esc(a.username)}</td><td>${esc(formatDateTime(a.requestedAt))}</td><td>${a.state==='deleted'?badge('Eliminada','green'):badge('En curso','orange')}</td><td>${esc(a.requestedBy)}</td></tr>`;
+    }).join('')+'</tbody></table></div>';
+  }catch(error){body.textContent='No se pudo consultar el historial.';}
+}
 async function loadRecords(){
   els.rows.innerHTML = '<tr><td colspan="8">Cargando preinscripciones...</td></tr>';
   try{
@@ -207,6 +228,9 @@ function filteredAccounts(){
 }
 
 function accountActions(account){
+  const deletionAllowed=account.role==='student'&&['pending','blocked','rejected','deleting'].includes(account.status)&&!account.approvedAt&&!account.activatedAt&&!account.everActivated&&!account.approved;
+  const deletionButton=deletionAllowed?`<button class="mini" style="color:#a62121;border:1px solid #e8b7b7" data-account-action="deleteRequest" data-account-uid="${esc(account.id)}">${account.status==='deleting'?'Reintentar eliminación':'Eliminar cuenta'}</button>`:'';
+  if(account.status==='deleting')return deletionButton;
   const status = getAccountStatus(account);
   if(status === 'active'){
     return `
@@ -214,12 +238,12 @@ function accountActions(account){
       <button class="mini" data-account-action="block" data-account-uid="${account.id}">Bloquear</button>`;
   }
   if(status === 'blocked'){
-    return `<button class="mini" data-account-action="unblock" data-account-uid="${account.id}">Desbloquear</button>`;
+    return `<button class="mini" data-account-action="unblock" data-account-uid="${account.id}">Desbloquear</button> ${deletionButton}`;
   }
   const conflict=duplicateMatches(account,accounts).some(a=>!accountBlocked(a));
   return `
     <button class="mini" data-account-action="activate" data-account-uid="${account.id}" ${conflict?'disabled title="Bloquea primero las otras cuentas con el mismo correo"':''}>Activar acceso</button>
-    <button class="mini" data-account-action="block" data-account-uid="${account.id}">Bloquear</button>`;
+    <button class="mini" data-account-action="block" data-account-uid="${account.id}">Bloquear</button> ${deletionButton}`;
 }
 
 function renderAccountsTable(){
@@ -246,6 +270,25 @@ async function updateAccountStatus(uid, action){
 
   if(action==='activate'&&duplicateMatches(account,accounts).some(a=>!accountBlocked(a))){
     message(document.getElementById('accounts-message'),'err','Hay otra cuenta con el mismo correo. Bloquea primero las cuentas alternativas.');return;
+  }
+  if(action==='deleteRequest'){
+    const username=clean(account.username||account.usernameLower).toLowerCase();
+    const confirmation=prompt('Eliminar definitivamente la solicitud de '+(account.name||username)+' (usuario: '+username+').\nNo se eliminará ninguna matrícula, asistencia, reporte ni correo Microsoft.\nEscribe exactamente el usuario corto para confirmar:');
+    if(confirmation===null)return;
+    const msg=document.getElementById('accounts-message');
+    if(confirmation!==username){message(msg,'err','El usuario escrito no coincide. No se eliminó ninguna cuenta.');return;}
+    try{
+      accountActionBusy=true;
+      message(msg,'info','Verificando vínculos y eliminando solicitud...');
+      await accountApi(await auth.currentUser.getIdToken(true),'deleteRequest',{uid,confirmUsername:confirmation});
+      await loadAccounts();
+      if(document.getElementById('account-deletion-history')?.open)await loadDeletionHistory();
+      message(msg,'ok','Solicitud eliminada de NostraCUENTA y Authentication. El usuario corto se ha liberado.');
+    }catch(error){
+      await loadAccounts();
+      message(msg,'err',esc(error.message||'No se pudo completar. Si aparece Eliminación en curso, reintenta.'));
+    }finally{accountActionBusy=false;}
+    return;
   }
   const name = account.name || account.username || 'esta cuenta';
   const labels = {
