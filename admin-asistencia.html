@@ -124,6 +124,13 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <article class="stat bad"><span>Min. tardanza</span><strong id="stat-minutos">0</strong></article>
     </div>
 
+    <section class="section" id="student-roster" style="margin-bottom:18px">
+      <div class="section-head"><div><h2>Lista de alumnos · hoy</h2><p>Busca en las matrículas aprobadas y registra la entrada sin QR. Sin marcación no significa falta.</p></div><button class="btn btn-primary" id="roster-load">Cargar / actualizar lista</button></div>
+      <div class="toolbar"><input id="roster-search" placeholder="Nombre o DNI" aria-label="Buscar alumno"><select id="roster-cycle" aria-label="Ciclo"><option value="">Todos los ciclos</option></select><select id="roster-shift" aria-label="Turno"><option value="">Todos los turnos</option></select><select id="roster-group" aria-label="Grupo"><option value="">Todos los grupos</option></select><select id="roster-status" aria-label="Marcación"><option value="">Todos</option><option value="pending">Sin marcación</option><option value="marked">Registrados</option></select></div>
+      <div id="roster-summary" aria-live="polite" style="margin:10px 0;font-weight:700">Carga la lista para empezar.</div>
+      <div class="msg" id="roster-msg" role="status"></div>
+      <div class="table-wrap"><table style="min-width:680px"><thead><tr><th>Alumno</th><th>Ciclo / turno / grupo</th><th>Entrada</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="roster-body"><tr><td colspan="5" class="empty">Lista aún no consultada.</td></tr></tbody></table></div>
+    </section>
     <div class="grid-main">
       <div class="left-col">
         <section class="section terminal" id="terminal-section">
@@ -202,7 +209,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js"></script>
-  <script type="module" src="assets/js/admin-asistencia.js?v=2026-08-18-2"></script>
+  <script type="module" src="assets/js/admin-asistencia.js?v=2026-12-18-roster1"></script>
 <!-- Conversion tracking - Grupo Nostradamus -->
 <script>
 (function(){
