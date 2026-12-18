@@ -21,7 +21,7 @@ window.NOSTRACHAT_BLAZE_OPTIMIZED = true;
     document.head.appendChild(script);
   }
   var path=(window.location.pathname||'').toLowerCase();
-  var version='v=2026-10-22-adsense-audit';
+  var version='v=2026-12-18-unica1';
   if(path.indexOf('nostrachat.html')!==-1||path.endsWith('/nostrachat')){
     loadScript('assets/js/nostrachat-mobile-polish.js?'+version);
     loadScript('assets/js/nostrachat-auth-users-v2.js?'+version);

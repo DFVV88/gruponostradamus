@@ -6,6 +6,7 @@ import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebase
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
 import { getFirestore, collection, query, orderBy, limit, where, getDocs, getDoc, doc, updateDoc, writeBatch, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
 import { openWhatsAppWelcome, welcomeApproved } from './admin-whatsapp-bienvenida.mjs?v=2026-11-11-1';
+import { accountApi,duplicateMatches,accountBlocked } from './nostracuenta-api.mjs?v=2026-12-18-unica1';
 import { refreshPortalLinkStates, portalLinkCell } from './admin-nostracuentas-portal.mjs?v=2026-11-21-2';
 
 const firebaseConfig = {
@@ -129,6 +130,7 @@ function ensureAccountsPanel(){
         <option value="pending">Pendientes</option>
         <option value="active">Activas</option>
         <option value="blocked">Bloqueadas</option>
+        <option value="duplicate">Correos duplicados</option>
         <option value="">Todas</option>
       </select>
       <button class="btn btn-blue" id="accounts-refresh-btn">Actualizar cuentas</button>
@@ -166,8 +168,8 @@ async function loadAccounts(){
   if(body) body.innerHTML = '<tr><td colspan="6">Cargando NostraCUENTAS...</td></tr>';
   message(accountsMsg, 'info', 'Cargando cuentas...');
   try{
-    const snap = await getDocs(query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(500)));
-    accounts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const snap = await getDocs(collection(db, 'users'));
+    accounts = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a,b)=>(timestampDate(b.createdAt)?.getTime()||0)-(timestampDate(a.createdAt)?.getTime()||0));
     const accountFilter=document.getElementById('account-filter');
     if(accountFilter?.value==='pending' && !accounts.some(a => getAccountStatus(a)==='pending'))
       accountFilter.value='active';
@@ -175,9 +177,10 @@ async function loadAccounts(){
     renderAccountsTable();
     message(accountsMsg, 'info', 'NostraCUENTAS actualizadas. Consultando vínculos académicos...');
     const portalResult = await refreshPortalLinkStates(auth.currentUser,accounts,renderAccountsTable);
+    const duplicateCount=accounts.filter(a=>duplicateMatches(a,accounts).length>0).length;
     message(accountsMsg, portalResult?.failed ? 'info' : 'ok', portalResult?.failed
       ? 'Las cuentas se cargaron, pero no se pudo verificar el vínculo académico (' + (portalResult.reason || 'Error no especificado') + '). No se ha asociado ninguna ficha. Si persiste, revisa los registros de nostraportalApi.'
-      : 'NostraCUENTAS y estados académicos actualizados.');
+      : 'NostraCUENTAS y estados académicos actualizados.'+(duplicateCount?' '+duplicateCount+' cuentas con identidad duplicada; revisa el filtro Correos duplicados.':''));
   }catch(err){
     console.error(err);
     if(body) body.innerHTML = '<tr><td colspan="6">No se pudo cargar NostraCUENTAS. Revisa permisos.</td></tr>';
@@ -199,7 +202,7 @@ function filteredAccounts(){
   return accounts.filter(a => {
     const currentStatus = getAccountStatus(a);
     const hay = [a.name, a.username, a.usernameLower, a.roleLabel, a.detail, a.institutionalEmail, a.authEmail].map(clean).join(' ').toLowerCase();
-    return (!term || hay.includes(term)) && (!status || currentStatus === status);
+    return (!term || hay.includes(term)) && (!status || currentStatus === status || (status==='duplicate'&&duplicateMatches(a,accounts).length>0));
   });
 }
 
@@ -213,8 +216,9 @@ function accountActions(account){
   if(status === 'blocked'){
     return `<button class="mini" data-account-action="unblock" data-account-uid="${account.id}">Desbloquear</button>`;
   }
+  const conflict=duplicateMatches(account,accounts).some(a=>!accountBlocked(a));
   return `
-    <button class="mini" data-account-action="activate" data-account-uid="${account.id}">Activar acceso</button>
+    <button class="mini" data-account-action="activate" data-account-uid="${account.id}" ${conflict?'disabled title="Bloquea primero las otras cuentas con el mismo correo"':''}>Activar acceso</button>
     <button class="mini" data-account-action="block" data-account-uid="${account.id}">Bloquear</button>`;
 }
 
@@ -228,9 +232,9 @@ function renderAccountsTable(){
     <tr>
       <td><b>${esc(a.name)}</b><br><small>${esc(a.roleLabel || 'Alumno')} · ${esc(a.detail || 'NostraCUENTA')}</small></td>
       <td><b>${esc(a.username || a.usernameLower)}</b><br><small>${esc(a.authEmail)}</small></td>
-      <td>${esc(a.institutionalEmail)}</td>
+      <td>${esc(a.institutionalEmail)}${duplicateMatches(a,accounts).length?'<br>'+badge(duplicateMatches(a,accounts).some(x=>!accountBlocked(x))?'Correo duplicado · revisar':'Duplicado histórico','red'):''}</td>
       <td>${accountStatusBadge(a)}</td>
-      <td>${portalLinkCell(a)}</td>
+      <td>${duplicateMatches(a,accounts).some(x=>!accountBlocked(x))&&!accountBlocked(a)&&getAccountStatus(a)!=='active'?'<span style="font-size:11px;font-weight:850;color:#9b2929">Resuelve duplicado</span>':portalLinkCell(a)}</td>
       <td>${accountActions(a)}</td>
     </tr>`).join('');
 }
@@ -240,6 +244,9 @@ async function updateAccountStatus(uid, action){
   const account = accounts.find(a => a.id === uid);
   if(!account) return;
 
+  if(action==='activate'&&duplicateMatches(account,accounts).some(a=>!accountBlocked(a))){
+    message(document.getElementById('accounts-message'),'err','Hay otra cuenta con el mismo correo. Bloquea primero las cuentas alternativas.');return;
+  }
   const name = account.name || account.username || 'esta cuenta';
   const labels = {
     activate: 'activar el acceso de',
@@ -250,16 +257,10 @@ async function updateAccountStatus(uid, action){
   if(!confirm('¿Seguro que deseas ' + (labels[action] || 'actualizar') + ' ' + name + '?')) return;
 
   const accountsMsg = document.getElementById('accounts-message');
-  const patch = { updatedAt: serverTimestamp() };
-  if(action === 'activate') Object.assign(patch, { status: 'active', blocked: false, activatedAt: serverTimestamp() });
-  if(action === 'block') Object.assign(patch, { status: 'blocked', blocked: true, blockedAt: serverTimestamp() });
-  if(action === 'unblock') Object.assign(patch, { status: 'pending', blocked: false, unblockedAt: serverTimestamp() });
-  if(action === 'pending') Object.assign(patch, { status: 'pending', blocked: false });
-
   try{
     accountActionBusy = true;
     message(accountsMsg, 'info', 'Actualizando NostraCUENTA...');
-    await updateDoc(doc(db, 'users', uid), patch);
+    await accountApi(await auth.currentUser.getIdToken(true),'review',{uid,reviewAction:action});
     await loadAccounts();
     const okText = action === 'activate'
       ? 'NostraCUENTA activada. El alumno ya puede ingresar.'
@@ -269,7 +270,7 @@ async function updateAccountStatus(uid, action){
     message(accountsMsg, 'ok', okText);
   }catch(err){
     console.error(err);
-    message(accountsMsg, 'err', 'No se pudo actualizar la cuenta. Revisa reglas de Firebase.');
+    message(accountsMsg, 'err', esc(err.message||'No se pudo actualizar la cuenta.'));
   }finally{
     accountActionBusy = false;
   }

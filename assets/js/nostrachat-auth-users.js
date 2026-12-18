@@ -9,7 +9,7 @@
   var INTERNAL_DOMAIN = '@nostrachat.gruponostradamus.edu.pe';
   var reserved = ['admin','administrador','docente','alumno','nostradamus','damus','soporte','root','moderador'];
   var app, db, auth, fs, authMod;
-  var verified = { email: '', name: '' };
+  var verified = { email:'', name:'', token:'' };
   var activeProfile = null;
 
   function clean(v){ return String(v || '').replace(/\s+/g,' ').trim(); }
@@ -157,85 +157,53 @@
     else location.reload();
   }
 
-  function verifyMicrosoft(){
-    if(!authMod || !auth) return msg('error','Firebase Auth aún no está listo.');
-    msg('info','Abriendo Microsoft 365...');
-    var provider = new authMod.OAuthProvider('microsoft.com');
-    provider.setCustomParameters({ prompt:'select_account' });
-    authMod.signInWithPopup(auth, provider).then(function(result){
-      var user = result.user || {};
-      var email = String(user.email || '').toLowerCase();
-      var name = user.displayName || '';
-      if(!validInstitutionalEmail(email)){
-        verified = { email:'', name:'' };
-        authMod.signOut(auth);
-        return msg('error','Ese correo no pertenece al dominio institucional ' + DOMAIN + '. Usa tu cuenta Microsoft 365 del Grupo Nostradamus.');
+  async function verifyMicrosoft(){
+    verified={email:'',name:'',token:''};
+    if(!authMod||!auth)return msg('error','Firebase Auth aún no está listo.');
+    try{
+      msg('info','Abriendo Microsoft 365...');
+      var provider=new authMod.OAuthProvider('microsoft.com');
+      provider.setCustomParameters({tenant:window.NOSTRA_MICROSOFT_TENANT_ID || '23b6326f-b776-4ffd-8b1d-cd9d10e38d84',prompt:'select_account'});
+      var result=await authMod.signInWithPopup(auth,provider),user=result.user;
+      var email=String(user.email||'').trim().toLowerCase(),name=clean(user.displayName||'');
+      if(!validInstitutionalEmail(email)){await authMod.signOut(auth);return msg('error','Usa tu correo Microsoft 365 del Grupo Nostradamus.');}
+      var token=await user.getIdToken(true);await authMod.signOut(auth);
+      var api=(await import('./nostracuenta-api.mjs?v=2026-12-18-unica1')).accountApi;
+      var check=await api(token,'inspect');
+      if(check.exists){
+        if(check.username){var login=document.getElementById('nchat-login-username');if(login)login.value=check.username;}
+        return msg('warn',html(check.message)+(check.username?' Usuario corto: <b>'+html(check.username)+'</b>.':''));
       }
-      verified = { email: email, name: name };
-      var prof = document.getElementById('nchat-ms-profile');
-      if(prof){
-        prof.classList.add('show');
-        prof.innerHTML = '<strong>Correo verificado</strong><small>' + html(email) + '</small>';
-      }
-      var fields = document.getElementById('nchat-register-fields');
-      if(fields) fields.style.display = 'block';
-      var nameInput = document.getElementById('nchat-reg-name');
-      if(nameInput && !nameInput.value) nameInput.value = name || '';
-      msg('ok','Correo institucional verificado. Ahora crea tu usuario corto y contraseña.');
-    }).catch(function(err){
-      console.error(err);
-      msg('error','No se pudo verificar con Microsoft. Revisa que el proveedor Microsoft esté habilitado en Firebase Authentication.');
-    });
+      verified={email:email,name:name,token:token};
+      var prof=document.getElementById('nchat-ms-profile');
+      if(prof){prof.classList.add('show');prof.innerHTML='<strong>Correo verificado</strong><small>'+html(email)+'</small>';}
+      var fields=document.getElementById('nchat-register-fields');if(fields)fields.style.display='block';
+      var nameInput=document.getElementById('nchat-reg-name');if(nameInput&&!nameInput.value)nameInput.value=name;
+      msg('ok','Correo institucional verificado. Crea tu único usuario corto y contraseña.');
+    }catch(err){verified={email:'',name:'',token:''};if(auth.currentUser&&auth.currentUser.providerData.some(p=>p.providerId==='microsoft.com'))await authMod.signOut(auth).catch(()=>{});msg('error',html(err.message||'No se pudo verificar con Microsoft.'));}
   }
-
-  function createAccount(){
-    var username = userKey(document.getElementById('nchat-reg-username') && document.getElementById('nchat-reg-username').value);
-    var role = clean(document.getElementById('nchat-reg-role') && document.getElementById('nchat-reg-role').value) || 'student';
-    var name = clean(document.getElementById('nchat-reg-name') && document.getElementById('nchat-reg-name').value);
-    var detail = clean(document.getElementById('nchat-reg-detail') && document.getElementById('nchat-reg-detail').value);
-    var pass = document.getElementById('nchat-reg-password') && document.getElementById('nchat-reg-password').value;
-    var pass2 = document.getElementById('nchat-reg-password2') && document.getElementById('nchat-reg-password2').value;
-    if(!verified.email) return msg('warn','Primero verifica tu correo Microsoft 365 institucional.');
-    if(!validUsername(username)) return msg('error','El usuario debe tener 5 a 20 caracteres: letras, números, punto o guion bajo. No uses palabras reservadas.');
-    if(name.length < 5) return msg('error','Escribe tu nombre completo.');
-    if(detail.length < 3) return msg('error','Escribe tu ciclo, código WTC o curso principal.');
-    if(!validPass(pass)) return msg('error','La contraseña debe tener mínimo 8 caracteres, una mayúscula, una minúscula y un número.');
-    if(pass !== pass2) return msg('error','Las contraseñas no coinciden.');
-
-    msg('info','Creando cuenta...');
-    var unameRef = fs.doc(db, 'usernames/' + username);
-    fs.getDoc(unameRef).then(function(snap){
-      if(snap.exists()) throw new Error('USERNAME_EXISTS');
-      return authMod.createUserWithEmailAndPassword(auth, internalEmail(username), pass);
-    }).then(function(cred){
-      var uid = cred.user.uid;
-      var profile = {
-        uid: uid,
-        username: username,
-        usernameLower: username,
-        authEmail: internalEmail(username),
-        institutionalEmail: verified.email,
-        microsoftVerified: true,
-        name: name,
-        role: role,
-        roleLabel: role === 'teacher' ? 'Docente' : 'Alumno',
-        detail: detail,
-        status: 'pending',
-        blocked: false,
-        createdAt: fs.serverTimestamp()
-      };
-      return fs.setDoc(fs.doc(db, 'users/' + uid), profile).then(function(){
-        return fs.setDoc(unameRef, { uid: uid, institutionalEmail: verified.email, createdAt: fs.serverTimestamp() });
-      });
-    }).then(function(){
-      msg('ok','Cuenta creada correctamente. Queda pendiente de aprobación administrativa antes de ingresar al chat.');
+  var registrationBusy=false;
+  async function createAccount(){
+    if(registrationBusy)return;
+    var username=userKey(document.getElementById('nchat-reg-username')?.value);
+    var role=clean(document.getElementById('nchat-reg-role')?.value)||'student';
+    var name=clean(document.getElementById('nchat-reg-name')?.value);
+    var detail=clean(document.getElementById('nchat-reg-detail')?.value);
+    var pass=document.getElementById('nchat-reg-password')?.value;
+    var pass2=document.getElementById('nchat-reg-password2')?.value;
+    if(!verified.token)return msg('warn','Primero verifica tu correo Microsoft 365 institucional.');
+    if(!validUsername(username)||name.length<5||name.length>80||detail.length<3||detail.length>80||!validPass(pass)||pass.length>128||pass!==pass2)return msg('error','Revisa usuario, nombres y contraseña (8 a 128 caracteres; mayúscula, minúscula y número).');
+    registrationBusy=true;
+    try{
+      msg('info','Verificando que el correo no tenga otra cuenta...');
+      var api=(await import('./nostracuenta-api.mjs?v=2026-12-18-unica1')).accountApi;
+      await api(verified.token,'register',{username:username,role:role,name:name,detail:detail,password:pass});
+      verified={email:'',name:'',token:''};
+      var field=document.getElementById('nchat-login-username');if(field)field.value=username;
       setTab('login');
-    }).catch(function(err){
-      console.error(err);
-      if(String(err.message) === 'USERNAME_EXISTS') return msg('error','Ese usuario ya existe. Elige otro.');
-      if(err.code === 'auth/email-already-in-use') return msg('error','Ese usuario ya fue registrado. Prueba iniciar sesión.');
-      msg('error','No se pudo crear la cuenta. Revisa Firebase Auth, reglas de Firestore o intenta con otro usuario.');
-    });
+      msg('ok','Cuenta creada. Queda pendiente de aprobación administrativa.');
+    }catch(err){if(['CORREO_REGISTRADO','MICROSOFT_EXPIRADO','SESION_INVALIDA'].includes(err.code))verified={email:'',name:'',token:''};msg('error',html(err.message||'No se pudo crear la cuenta.'));}
+    finally{registrationBusy=false;}
   }
 
   function login(){
