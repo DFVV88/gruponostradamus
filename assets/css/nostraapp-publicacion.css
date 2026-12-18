@@ -1,0 +1,62 @@
+/* Isolated NostraAPP styles: no global layout or WhatsApp changes. */
+#nostraapp-promo[hidden]{display:none!important}
+.nap-promo{box-sizing:border-box;position:fixed;inset:auto auto max(18px,env(safe-area-inset-bottom)) 18px;width:min(380px,calc(100vw - 36px));z-index:9970;border:1px solid rgba(102,221,222,.28);border-radius:20px;padding:16px 16px 13px;background:radial-gradient(ellipse at 0 0,#125964 0,transparent 70%),linear-gradient(145deg,#0b273c,#061a2e);box-shadow:0 16px 45px #08233338;color:#fff;font-family:Jost,Arial,sans-serif;animation:nap-in .25s ease-out;line-height:1.4}
+.nap-promo *{box-sizing:border-box}
+.nap-promo-top{display:flex;align-items:center;gap:12px;padding-right:26px}
+.nap-promo-top>img{object-fit:contain;background:white;border-radius:10px;padding:5px;width:60px;height:45px}
+.nap-promo-name{font-size:22px;line-height:1.1;font-weight:800;letter-spacing:-.4px;color:#fff}
+.nap-promo-name span{display:inline-block;margin-left:4px;border:1px solid #a2e9e3;border-radius:5px;padding:3px 5px;color:#a2e9e3;font-size:10px;letter-spacing:0;vertical-align:middle}
+.nap-promo p{margin:3px 0;color:#d4ebed;font-size:13px;line-height:1.35}
+.nap-close{position:absolute;top:9px;right:8px;border:0;background:#ffffff17;color:#fff;border-radius:50%;width:34px;height:34px;line-height:1;font-size:26px;cursor:pointer;display:grid;place-items:center;padding:0}
+.nap-promo-content{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;margin-top:12px}
+.nap-cta{display:flex;align-items:center;justify-content:center;gap:8px;background:#67e1dc;color:#06252c!important;text-decoration:none!important;font-weight:800;border-radius:10px;padding:10px 12px;font-size:15px;line-height:1.1;min-height:42px;margin:8px 0 5px}
+.nap-cta:hover{background:#a4f0ec;color:#06252c!important}
+.nap-details{font-size:11px;text-decoration:underline;color:#cde8e8!important;line-height:1.3}
+.nap-qr{background:#fff;padding:4px;border-radius:9px;object-fit:contain;width:88px;height:88px}
+.nap-promo.nap-on-android .nap-desktop,.nap-promo:not(.nap-on-android) .nap-android{display:none!important}
+.nap-promo.nap-on-android .nap-promo-content{display:block}
+.nap-promo a:focus-visible,.nap-promo button:focus-visible,.nap-inline a:focus-visible{outline:3px solid #edbb67;outline-offset:3px}
+.nap-inline{max-width:1180px;margin:25px auto;padding:0 18px;font-family:Jost,Arial,sans-serif}
+.nap-inline a{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:13px 18px;background:#f4fafb;border:1px solid #dce8ec;border-radius:12px;color:#07545b;text-decoration:none}
+.nap-inline a span:first-child{font-weight:800}
+.nap-inline a span:last-child{font-size:14px}
+@keyframes nap-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:680px){.nap-promo{left:12px;bottom:calc(149px + env(safe-area-inset-bottom));width:min(358px,calc(100vw - 24px));padding:13px}.nap-promo-name{font-size:20px}.nap-promo-content{margin-top:8px}.nap-promo p{font-size:12px}.nap-cta{min-height:40px}.nap-details{font-size:11px}}
+@media(max-height:450px) and (orientation:landscape){.nap-promo{display:none!important}}
+@media(prefers-reduced-motion:reduce){.nap-promo{animation:none}}
+@media print{.nap-promo{display:none!important}}
+
+/* App landing page, brand-specific and isolated to its body class. */
+.nap-page{margin:0;background:#f4f8fa;color:#102f3c;font-family:Jost,Arial,sans-serif;line-height:1.55}
+.nap-page *{box-sizing:border-box}
+.nap-page a{color:#067782}
+.nap-wrap{max-width:1100px;padding:0 22px;margin:auto}
+.nap-page-header{background:#061a2e;color:#fff}
+.nap-header-inner{min-height:78px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nap-brand{display:flex;align-items:center;gap:12px;color:#fff!important;text-decoration:none;font-weight:750}
+.nap-brand img{width:70px;height:49px;object-fit:contain;background:white;padding:5px;border-radius:11px}
+.nap-header-link{color:#a2e9e3!important;text-decoration:underline;font-size:14px}
+.nap-hero{background:radial-gradient(ellipse at 80% 50%,#0a5f68,transparent 65%),linear-gradient(135deg,#061a2e,#0b3b49);color:#fff;border-radius:26px;margin:28px auto 0;padding:36px;display:grid;grid-template-columns:1.4fr .8fr;gap:28px;align-items:center}
+.nap-kicker{font-weight:750;color:#a2e9e3;letter-spacing:.07em;font-size:13px;text-transform:uppercase}
+.nap-hero h1{font-size:clamp(37px,5vw,64px);line-height:1.08;margin:12px 0 18px;letter-spacing:-.025em}
+.nap-hero p{color:#d7ecee;font-size:17px;margin:0 0 18px}
+.nap-download{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:#67e1dc;border-radius:13px;padding:13px 22px;color:#06252c!important;text-decoration:none;font-weight:800;font-size:18px;min-height:51px}
+.nap-download:hover{background:#9bf0ea}
+.nap-version{font-size:13px;color:#d7ecee;margin:10px 0 0}
+.nap-device-card{background:white;color:#102f3c;border-radius:21px;padding:22px;text-align:center;box-shadow:0 14px 42px #001d2540}
+.nap-device-card img{width:min(150px,100%);height:auto;object-fit:contain}
+.nap-device-card strong{display:block;font-size:21px;margin-bottom:5px}
+.nap-device-card p{font-size:14px;color:#55717e;margin:5px 0}
+.nap-section{padding:27px 0 4px}
+.nap-section h2{font-size:27px;line-height:1.2;margin:0 0 16px;color:#102f3c}
+.nap-features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.nap-card{background:#fff;border:1px solid #dce8ec;border-radius:17px;padding:18px}
+.nap-card h3{font-size:18px;margin:0 0 6px;color:#07545b}
+.nap-card p{font-size:15px;color:#55717e;margin:0}
+.nap-install{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.nap-install ol{padding-left:19px;margin:0}
+.nap-install li{padding:4px 0}
+.nap-note{border-left:4px solid #078c95;background:#e7f5f6;border-radius:9px;padding:14px 16px;margin:18px 0;color:#254e57}
+.nap-page footer{border-top:1px solid #dce8ec;padding:22px 0;margin-top:23px;color:#55717e}
+.nap-page a:focus-visible{outline:3px solid #edbb67;outline-offset:3px}
+@media(max-width:720px){.nap-wrap{padding:0 14px}.nap-hero{grid-template-columns:1fr;padding:23px;border-radius:19px;margin-top:14px;gap:18px}.nap-hero h1{font-size:38px}.nap-hero p{font-size:16px}.nap-download{width:100%}.nap-device-card{display:none}.nap-features{grid-template-columns:1fr}.nap-install{grid-template-columns:1fr}.nap-header-inner{min-height:67px}.nap-brand img{width:54px;height:42px}.nap-brand{font-size:14px}.nap-header-link{font-size:13px}}
