@@ -30,3 +30,17 @@ test('directorio y docentes activos comparten la lista sin duplicar personal',()
  const admin=result.find(r=>r.tipo==='administrativo');assert.equal(admin.registrado,false);
  assert.ok(result.some(r=>r.tipo==='alumno'));
 });
+
+test('reglas individuales: validación estricta, cero minutos válido y herencia por campo',()=>{
+ const {normalizePersonalRule,effectiveRule}=require('../lib/asistencia-roster');
+ const general={horaGeneral:'08:00',toleranciaGeneral:10,modoRegistro:'entrada'};
+ const role={activo:true,horaIngreso:'09:00',toleranciaMinutos:5,modoRegistro:'entrada_salida'};
+ const personal={horaIngreso:'15:00',toleranciaMinutos:0,modoRegistro:null};
+ assert.deepEqual(normalizePersonalRule(personal),personal);
+ assert.equal(normalizePersonalRule({...personal,horaIngreso:'25:00'}),null);
+ assert.equal(normalizePersonalRule({...personal,toleranciaMinutos:'5'}),null);
+ assert.equal(normalizePersonalRule({...personal,modoRegistro:'desconocido'}),null);
+ assert.deepEqual(effectiveRule(general,role,personal),{activo:true,horaIngreso:'15:00',toleranciaMinutos:0,modoRegistro:'entrada_salida'});
+ assert.deepEqual(effectiveRule(general,{...role,activo:false},null),{activo:true,horaIngreso:'08:00',toleranciaMinutos:10,modoRegistro:'entrada'});
+ assert.deepEqual(effectiveRule(general,role,{horaIngreso:null,toleranciaMinutos:null,modoRegistro:null}),{activo:true,horaIngreso:'09:00',toleranciaMinutos:5,modoRegistro:'entrada_salida'});
+});
