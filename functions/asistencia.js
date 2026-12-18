@@ -296,14 +296,14 @@ async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validat
   const type = person ? person.tipo : '';
   const roleRule = type && rules[type] ? rules[type] : null;
   const personal = person ? await personalRuleFor(dni) : null;
-  const rule = effectiveRule(config, roleRule, personal);
   const clock = limaClock();
+  const rule = effectiveRule(config, roleRule, personal, clock.weekday);
   if (adminEntry && adminEntry.date !== clock.fecha) throw new PublicError(409, 'FECHA_CAMBIADA', 'Actualiza la lista de hoy antes de registrar.');
   const timing = attendanceStatus(clock, rule, config);
   const recordId = hash(`${clock.fecha}|${dni}`);
   const ref = db.collection('asistencia_registros').doc(recordId);
   const now = Timestamp.now();
-  const mode = adminEntry ? 'entrada' : rule.modoRegistro;
+  const mode = adminEntry ? (adminEntry.movimiento==='salida'?'salida':'entrada') : rule.modoRegistro;
 
   const result = await db.runTransaction(async tx => {
     const snap = await tx.get(ref);
@@ -345,7 +345,7 @@ async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validat
     }
 
     const current = snap.data();
-    if (adminEntry) return { movimiento: 'duplicado', duplicate: true, data: current };
+    if (adminEntry && mode==='entrada') return { movimiento: 'duplicado', duplicate: true, data: current };
     const entryMs = current.entradaAt && typeof current.entradaAt.toMillis === 'function' ? current.entradaAt.toMillis() : now.toMillis();
     const elapsedMinutes = Math.max(0, Math.floor((now.toMillis() - entryMs) / 60000));
 
@@ -363,6 +363,7 @@ async function registerAttendance(dni, token, sourceRegistro = 'qr_dni', validat
       tx.update(ref, {
         salidaAt: now,
         salidaHora: clock.horaCompleta,
+        ...(adminEntry ? { salidaPorUid: adminEntry.uid } : {}),
         updatedAt: FieldValue.serverTimestamp()
       });
       if (tokenInfo) tx.update(tokenInfo.ref, { usos: FieldValue.increment(1), lastUsedAt: FieldValue.serverTimestamp() });
@@ -631,22 +632,22 @@ async function personalRuleFor(dni) {
 async function getPersonalConfig(body) {
   const {person,dni}=await institutionalPerson(body);
   const [config,rules,personal]=await Promise.all([getGeneralConfig(),getRules(),personalRuleFor(dni)]);
-  return {personal, efectivo:effectiveRule(config,rules[person.tipo],personal),
+  return {personal, efectivo:effectiveRule(config,rules[person.tipo],personal,limaClock().weekday),
     predeterminado:effectiveRule(config,rules[person.tipo],null)};
 }
 async function savePersonalConfig(body,admin) {
   const {dni}=await institutionalPerson(body);
   const personal=normalizePersonalRule(body.personal);
   if(!personal) throw new PublicError(400,'REGLA_INVALIDA','Verifica hora, tolerancia y modo de registro.');
-  // Los tres campos nulos desactivan las excepciones, conservando autor y fecha de actualización.
+  // Restablecer elimina la semana y excepciones de base, conservando autor y fecha.
   await personalRuleRef(dni).set({...personal,actualizadoPorUid:admin.uid,updatedAt:FieldValue.serverTimestamp()});
   return {personal};
 }
-async function registerInstitutionalEntry(body, admin) {
+async function registerInstitutionalEntry(body, admin, movimiento='entrada') {
   if (body.date !== limaClock().fecha)
     throw new PublicError(409, 'FECHA_CAMBIADA', 'Actualiza la lista de hoy antes de registrar.');
   const {person,dni}=await institutionalPerson(body);
-  return registerAttendance(dni, '', 'admin_lista', null, { person, uid: admin.uid, date: body.date });
+  return registerAttendance(dni, '', 'admin_lista', null, { person, uid: admin.uid, date: body.date, movimiento });
 }
 
 exports.asistenciaAdmin = onRequest(OPTIONS, async (req, res) => {
@@ -658,6 +659,7 @@ exports.asistenciaAdmin = onRequest(OPTIONS, async (req, res) => {
     if (action === 'institution_roster') return send(res, 200, { data: await institutionalRoster() });
     if (action === 'get_person_rule') return send(res, 200, { data: await getPersonalConfig(body) });
     if (action === 'save_person_rule') return send(res, 200, { data: await savePersonalConfig(body, admin) });
+    if (action === 'institution_exit') return send(res, 200, { data: await registerInstitutionalEntry(body, admin,'salida') });
     if (action === 'institution_entry') return send(res, 200, { data: await registerInstitutionalEntry(body, admin) });
     if (action === 'state') return send(res, 200, { data: await adminState(clean(body.date)) });
     if (action === 'save_config') return send(res, 200, { data: await saveConfig(body, admin) });
