@@ -88,7 +88,7 @@
     .personal-rule-dialog{width:min(750px,calc(100% - 30px));max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:20px;padding:24px;color:var(--navy);background:#fff;box-shadow:0 20px 80px #0b26384d}.personal-rule-dialog::backdrop{background:#082635a6}.personal-rule-dialog form{display:grid;gap:12px}.personal-rule-dialog .actions{display:flex;flex-wrap:wrap;gap:8px}.personal-rule-dialog h2{margin:0;font-size:24px}.roster-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.personal-rule-dialog .field{display:grid;gap:4px}.personal-rule-dialog .field span{font-size:12px}.personal-rule-dialog .field input,.personal-rule-dialog .field select{font-size:15px;padding:10px;border:1px solid var(--line);border-radius:9px;background:white;color:var(--navy);width:100%}
     .personal-week{border:1px solid var(--line);border-radius:14px;padding:10px}.personal-week legend{font-size:14px;font-weight:800;padding:0 5px}.personal-week-row{display:grid;grid-template-columns:82px 1fr 1fr 1fr 1.35fr;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}.personal-week-row:last-child{border:0}.personal-week-row strong{font-size:13px}.personal-week-row .day-free{display:flex;align-items:center;gap:5px;font-size:12px}.personal-week-row .day-free input{width:auto}.personal-week-row label span{font-size:10px}.personal-week-row input,.personal-week-row select{min-width:0}.personal-week-note{font-size:12px;color:#476373;margin:0 0 5px}@media(max-width:620px){.personal-week-row{grid-template-columns:1fr 1fr;gap:7px}.personal-week-row strong{font-size:14px}.personal-week-row .day-free{justify-content:flex-end}.personal-week-row .day-mode{grid-column:1/-1}}
   </style>
-  <link rel="stylesheet" href="assets/css/admin-asistencia-ui.css?v=2026-12-19">
+  <link rel="stylesheet" href="assets/css/admin-asistencia-ui.css?v=2026-12-19-kiosk2">
 <!-- Google Analytics - Grupo Nostradamus -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-SHGP6KW962"></script>
 <script>
@@ -173,7 +173,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                 <p><span class="panel-only">El QR se renueva automáticamente. El DNI manual queda disponible como contingencia.</span><span class="kiosk-only">Control de asistencia institucional · Grupo Nostradamus</span></p>
               </div>
             </div>
-            <div class="terminal-status-wrap"><span class="kiosk-live"><i></i>Sistema activo</span><span class="tag" id="terminal-sede">Sede principal</span></div>
+            <div class="terminal-status-wrap"><span class="kiosk-live"><i></i>Sistema activo</span><span class="tag" id="terminal-sede">Sede principal</span><button class="btn kiosk-close" id="close-terminal" type="button" aria-label="Salir de pantalla completa">Salir</button></div>
           </div>
           <div class="qr-box">
             <div class="qr-card"><canvas id="qr-canvas" width="220" height="220"></canvas></div>
@@ -238,7 +238,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js"></script>
-  <script type="module" src="assets/js/admin-asistencia.js?v=2026-12-18-roster4"></script>
+  <script type="module" src="assets/js/admin-asistencia.js?v=2026-12-19-kiosk2"></script>
 <!-- Conversion tracking - Grupo Nostradamus -->
 <script>
 (function(){

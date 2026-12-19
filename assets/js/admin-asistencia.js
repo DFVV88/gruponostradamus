@@ -586,14 +586,39 @@ function exportCsv(){
   URL.revokeObjectURL(url);
 }
 
-function toggleTerminal(){
-  document.body.classList.toggle('terminal-mode');
-  $('fullscreen-terminal').textContent = document.body.classList.contains('terminal-mode') ? 'Salir de pantalla completa' : 'Pantalla completa';
-  if(document.body.classList.contains('terminal-mode') && document.documentElement.requestFullscreen){
-    document.documentElement.requestFullscreen().catch(() => {});
-  }else if(document.fullscreenElement && document.exitFullscreen){
+let terminalPreviousScroll = 0;
+let terminalNativeActive = false;
+
+function closeTerminal(){
+  if(!document.body.classList.contains('terminal-mode')) return;
+  document.body.classList.remove('terminal-mode');
+  terminalNativeActive = false;
+  $('fullscreen-terminal').textContent = 'Pantalla completa';
+  if(document.fullscreenElement && document.exitFullscreen){
     document.exitFullscreen().catch(() => {});
   }
+  requestAnimationFrame(() => {
+    window.scrollTo(0,terminalPreviousScroll);
+    if(currentUser) $('fullscreen-terminal').focus({preventScroll:true});
+  });
+}
+
+function toggleTerminal(){
+  if(document.body.classList.contains('terminal-mode')){
+    closeTerminal();
+    return;
+  }
+  terminalPreviousScroll = window.scrollY;
+  terminalNativeActive = false;
+  document.body.classList.add('terminal-mode');
+  $('fullscreen-terminal').textContent = 'Salir de pantalla completa';
+  window.scrollTo(0,0);
+  const terminal = $('terminal-section');
+  if(terminal.requestFullscreen){
+    // Keep the isolated viewport when fullscreen is unavailable or denied.
+    terminal.requestFullscreen().catch(() => {});
+  }
+  $('close-terminal').focus({preventScroll:true});
 }
 
 function rosterOptions(id, values, label){
@@ -755,6 +780,12 @@ function bind(){
   $('save-config').addEventListener('click',saveConfig);
   $('rotate-qr').addEventListener('click',() => generateToken(true));
   $('fullscreen-terminal').addEventListener('click',toggleTerminal);
+  $('close-terminal').addEventListener('click',closeTerminal);
+  document.addEventListener('keydown',event => {
+    if(event.key === 'Escape' && document.body.classList.contains('terminal-mode') && !document.fullscreenElement){
+      event.preventDefault(); closeTerminal();
+    }
+  });
   $('manual-form').addEventListener('submit',registerManual);
   $('cross-pending').addEventListener('click',crossPending);
   $('person-form').addEventListener('submit',createPerson);
@@ -781,9 +812,11 @@ function bind(){
     prefillPending(button.dataset.linkPending || '');
   });
   document.addEventListener('fullscreenchange',() => {
-    if(!document.fullscreenElement && document.body.classList.contains('terminal-mode')){
-      document.body.classList.remove('terminal-mode');
-      $('fullscreen-terminal').textContent = 'Pantalla completa';
+    if(document.fullscreenElement === $('terminal-section')){
+      if(document.body.classList.contains('terminal-mode')) terminalNativeActive = true;
+      else if(document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    }else if(terminalNativeActive && !document.fullscreenElement){
+      closeTerminal();
     }
   });
 }
@@ -801,6 +834,7 @@ onAuthStateChanged(auth,async user => {
     await signOut(auth);
     return;
   }
+  if(!currentUser) closeTerminal();
   setAdminVisible(Boolean(currentUser));
   if(!currentUser){
     state = null;
