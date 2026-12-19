@@ -135,3 +135,46 @@ body.terminal-mode .summary-heading,body.terminal-mode .attendance-nav,body.term
  body:not(.terminal-mode) .field.wide{grid-column:1/-1}
  body:not(.terminal-mode) .manual-form{grid-template-columns:1fr}
 }
+
+/* Terminal aislada: no hereda la posición de scroll ni el pie global del sitio. */
+.kiosk-close{display:none}
+body.terminal-mode > :not(#admin-panel){display:none!important}
+body.terminal-mode #admin-panel{height:100dvh;overflow:hidden}
+body.terminal-mode #terminal-section{
+  position:fixed;inset:0;z-index:10000;width:100%;height:100vh;height:100dvh;
+  min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;
+  padding:clamp(16px,2.3vh,30px) clamp(20px,4vw,65px);
+  gap:clamp(8px,1.6vh,18px);
+  background:radial-gradient(circle at 14% 12%,#10576466,transparent 38%),linear-gradient(135deg,#03131b,#042a32 50%,#03151b);
+}
+body.terminal-mode #terminal-section:fullscreen{width:100%;height:100%;background-color:#04252e}
+body.terminal-mode #terminal-section .section-head{flex-shrink:0;margin:0;padding-bottom:10px}
+body.terminal-mode #terminal-section .qr-box{min-height:0;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(18px,4vw,64px);flex:1;margin:0 auto}
+body.terminal-mode #terminal-section .qr-card{width:clamp(205px,min(33vw,48vh),490px);max-width:100%;aspect-ratio:1;min-height:0;padding:clamp(12px,1.8vh,24px)}
+body.terminal-mode #terminal-section .qr-card canvas{width:100%!important;height:100%!important;object-fit:contain;max-width:100%}
+body.terminal-mode #terminal-section .qr-info strong{font-size:clamp(36px,min(6vw,8vh),76px);margin-bottom:12px}
+body.terminal-mode #terminal-section .qr-info p{font-size:clamp(15px,min(1.5vw,2.5vh),22px)}
+body.terminal-mode #terminal-section .countdown{margin-top:12px}
+body.terminal-mode #terminal-section .kiosk-steps{flex-shrink:0;margin:0 auto;gap:10px}
+body.terminal-mode #terminal-section .kiosk-step{padding:10px 13px}
+body.terminal-mode #terminal-section .kiosk-footer{flex-shrink:0;margin:0;padding-top:8px}
+body.terminal-mode #terminal-section .kiosk-close{display:inline-flex;min-height:36px;padding:8px 14px;border-radius:9px;background:#ffffff18;color:#e8ffff;border:1px solid #ffffff55;font-size:13px;font-weight:750}
+body.terminal-mode #terminal-section .kiosk-close:focus-visible{outline:2px solid #73f6e8;outline-offset:3px}
+@media(max-width:760px) and (orientation:portrait){
+  body.terminal-mode #terminal-section{padding:16px;gap:14px;justify-content:flex-start}
+  body.terminal-mode #terminal-section .section-head{align-items:flex-start;flex-wrap:wrap;gap:10px}
+  body.terminal-mode #terminal-section .qr-box{grid-template-columns:1fr;flex:0 0 auto;gap:17px}
+  body.terminal-mode #terminal-section .qr-card{justify-self:center;width:min(69vw,37vh,330px)}
+  body.terminal-mode #terminal-section .qr-info{text-align:center}
+  body.terminal-mode #terminal-section .kiosk-steps{width:100%}
+}
+@media(max-height:570px) and (orientation:landscape){
+  body.terminal-mode #terminal-section{padding:10px 20px;gap:8px}
+  body.terminal-mode #terminal-section .kiosk-logo{width:55px}
+  body.terminal-mode #terminal-section .terminal h2{font-size:29px}
+  body.terminal-mode #terminal-section .qr-box{flex:0 0 auto}
+  body.terminal-mode #terminal-section .qr-card{width:clamp(160px,min(33vw,49vh),290px)}
+  body.terminal-mode #terminal-section .kiosk-steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.terminal-mode #terminal-section .kiosk-step{padding:7px 9px}
+  body.terminal-mode #terminal-section .kiosk-footer{display:none}
+}
