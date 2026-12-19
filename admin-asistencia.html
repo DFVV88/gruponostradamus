@@ -88,6 +88,7 @@
     .personal-rule-dialog{width:min(750px,calc(100% - 30px));max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:20px;padding:24px;color:var(--navy);background:#fff;box-shadow:0 20px 80px #0b26384d}.personal-rule-dialog::backdrop{background:#082635a6}.personal-rule-dialog form{display:grid;gap:12px}.personal-rule-dialog .actions{display:flex;flex-wrap:wrap;gap:8px}.personal-rule-dialog h2{margin:0;font-size:24px}.roster-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.personal-rule-dialog .field{display:grid;gap:4px}.personal-rule-dialog .field span{font-size:12px}.personal-rule-dialog .field input,.personal-rule-dialog .field select{font-size:15px;padding:10px;border:1px solid var(--line);border-radius:9px;background:white;color:var(--navy);width:100%}
     .personal-week{border:1px solid var(--line);border-radius:14px;padding:10px}.personal-week legend{font-size:14px;font-weight:800;padding:0 5px}.personal-week-row{display:grid;grid-template-columns:82px 1fr 1fr 1fr 1.35fr;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}.personal-week-row:last-child{border:0}.personal-week-row strong{font-size:13px}.personal-week-row .day-free{display:flex;align-items:center;gap:5px;font-size:12px}.personal-week-row .day-free input{width:auto}.personal-week-row label span{font-size:10px}.personal-week-row input,.personal-week-row select{min-width:0}.personal-week-note{font-size:12px;color:#476373;margin:0 0 5px}@media(max-width:620px){.personal-week-row{grid-template-columns:1fr 1fr;gap:7px}.personal-week-row strong{font-size:14px}.personal-week-row .day-free{justify-content:flex-end}.personal-week-row .day-mode{grid-column:1/-1}}
   </style>
+  <link rel="stylesheet" href="assets/css/admin-asistencia-ui.css?v=2026-12-19">
 <!-- Google Analytics - Grupo Nostradamus -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-SHGP6KW962"></script>
 <script>
@@ -117,22 +118,37 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <section class="auth" id="auth-card"><h1>Control de asistencia</h1><p>Ingresa con la cuenta administrativa autorizada. Desde aquí se configura el QR, horarios, tolerancias, tardanzas, registros y vinculaciones.</p><button class="btn btn-primary" id="login-btn">Ingresar con Google</button><div class="msg" id="auth-msg"></div></section>
 
   <main class="wrap hidden" id="admin-panel">
-    <div class="hero"><div class="hero-row"><div><h1>Asistencia institucional</h1><p>Registro rápido para alumnos, docentes y administrativos. La complejidad queda en el sistema, no en la fila de ingreso.</p></div><span class="date-pill" id="today-label"></span></div></div>
+    <div class="hero"><div class="hero-row"><div><h1>Asistencia institucional</h1><p>Gestiona entradas, salidas y horarios de alumnos, docentes y personal.</p></div><span class="date-pill" id="today-label"></span></div></div>
+    <div class="summary-heading"><h2>Resumen de registros</h2><span>Indicadores de la fecha consultada en Registros</span></div>
     <div class="stats">
-      <article class="stat"><span>Registros del día</span><strong id="stat-total">0</strong></article>
+      <article class="stat"><span>Registros</span><strong id="stat-total">0</strong></article>
       <article class="stat good"><span>Puntuales</span><strong id="stat-puntuales">0</strong></article>
       <article class="stat warn"><span>Tardanzas</span><strong id="stat-tardanzas">0</strong></article>
       <article class="stat pending"><span>Por vincular</span><strong id="stat-pendientes">0</strong></article>
       <article class="stat bad"><span>Min. tardanza</span><strong id="stat-minutos">0</strong></article>
     </div>
 
-    <section class="section" id="institution-roster" style="margin-bottom:18px">
-      <div class="section-head"><div><h2>Asistencia institucional · hoy</h2><p>Alumnos, docentes y administrativos. Registra entradas y salidas sin QR y consulta las marcaciones del día. Sin marcación no significa falta.</p></div><button class="btn btn-primary" id="roster-load">Cargar / actualizar lista</button></div>
-      <div class="toolbar"><input id="roster-search" placeholder="Nombre o DNI" aria-label="Buscar persona"><select id="roster-type" aria-label="Tipo de persona"><option value="">Todas las personas</option><option value="alumno">Alumnos</option><option value="docente">Docentes</option><option value="administrativo">Administrativos</option></select><select id="roster-cycle" aria-label="Ciclo"><option value="">Todos los ciclos</option></select><select id="roster-shift" aria-label="Turno"><option value="">Todos los turnos</option></select><select id="roster-group" aria-label="Grupo"><option value="">Todos los grupos</option></select><select id="roster-status" aria-label="Marcación"><option value="">Todos</option><option value="pending">Sin marcación</option><option value="marked">Registrados</option></select></div>
+    <nav class="attendance-nav" aria-label="Módulos de asistencia">
+      <a href="#institution-roster">Lista de hoy</a>
+      <a href="#daily-records">Registros</a>
+      <a href="#terminal-section">Terminal QR</a>
+      <a href="#attendance-config">Configuración</a>
+      <a href="#pending-records">Por vincular</a>
+      <a href="#attendance-directory">Directorio</a>
+    </nav>
+
+    <section class="section" id="institution-roster">
+      <div class="section-head"><div><h2>Asistencia de hoy</h2><p>Consulta la lista institucional y registra entradas o salidas manualmente. Sin marcación no significa falta.</p></div><button class="btn btn-primary" id="roster-load">Cargar lista / actualizar</button></div>
+      <div class="toolbar roster-filters"><input id="roster-search" placeholder="Nombre o DNI" aria-label="Buscar persona"><select id="roster-type" aria-label="Tipo de persona"><option value="">Todas las personas</option><option value="alumno">Alumnos</option><option value="docente">Docentes</option><option value="administrativo">Administrativos</option></select><select id="roster-cycle" aria-label="Ciclo"><option value="">Todos los ciclos</option></select><select id="roster-shift" aria-label="Turno"><option value="">Todos los turnos</option></select><select id="roster-group" aria-label="Grupo"><option value="">Todos los grupos</option></select><select id="roster-status" aria-label="Marcación"><option value="">Todos</option><option value="pending">Sin marcación</option><option value="marked">Registrados</option></select></div>
       <div id="roster-summary" aria-live="polite" style="margin:10px 0;font-weight:700">Carga la lista para empezar.</div>
       <div class="msg" id="roster-msg" role="status"></div>
       <div class="table-wrap"><table style="min-width:680px"><thead><tr><th>Persona</th><th>Tipo / detalle</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="roster-body"><tr><td colspan="6" class="empty">Lista aún no consultada.</td></tr></tbody></table></div>
     </section>
+    <section class="section" id="daily-records">
+          <div class="section-head"><div><h2>Registros de asistencia</h2><p>Entradas, salidas, puntualidad, tardanzas y estado de vinculación.</p></div><span class="tag" id="record-count">0 registros</span></div>
+          <div class="toolbar records-filters"><input id="records-date" type="date" aria-label="Fecha de registros"><input id="records-search" aria-label="Buscar registros" placeholder="Buscar nombre o DNI"><select id="records-filter" aria-label="Estado de registros"><option value="">Todos</option><option value="puntual">Puntuales</option><option value="tardanza">Tardanzas</option><option value="pendiente">Por vincular</option></select><button class="btn btn-light" id="refresh-records">Actualizar</button><button class="btn btn-light" id="export-csv">Exportar CSV</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Tipo</th><th>Entrada</th><th>Horario</th><th>Estado</th><th>Salida</th><th>Vinculación</th></tr></thead><tbody id="records-body"><tr><td colspan="7" class="empty">Cargando...</td></tr></tbody></table></div>
+        </section>
     <dialog class="personal-rule-dialog" id="personal-rule-dialog" aria-labelledby="personal-rule-title">
       <form id="personal-rule-form">
         <div class="section-head"><div><h2 id="personal-rule-title">Configuración individual</h2><p id="personal-rule-name"></p></div><button class="btn btn-light" type="button" id="personal-rule-close" aria-label="Cerrar">✕</button></div>
@@ -175,11 +191,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <div class="kiosk-step"><b>3</b><span><strong>Listo.</strong><br>Tu asistencia queda registrada.</span></div>
           </div>
           <div class="kiosk-footer"><span><b>Grupo Nostradamus</b> · Preparación especializada UNI</span><span>La ruta que transforma alumnos en cachimbos</span></div>
-          <form class="manual-form" id="manual-form"><input id="manual-dni" inputmode="numeric" maxlength="12" placeholder="Ingresar DNI manualmente"><button class="btn btn-green" id="manual-submit" type="submit">Registrar</button></form><div class="manual-result" id="manual-result"></div>
+          <div class="manual-label">Registro manual por DNI</div>
+          <form class="manual-form" id="manual-form"><input id="manual-dni" aria-label="DNI para registro manual" inputmode="numeric" maxlength="12" placeholder="Ingresar DNI manualmente"><button class="btn btn-green" id="manual-submit" type="submit">Registrar</button></form><div class="manual-result" id="manual-result"></div>
         </section>
 
-        <section class="section">
-          <div class="section-head"><div><h2>Configuración</h2><p>Estas reglas determinan automáticamente puntualidad y tardanzas.</p></div><span class="tag">Todo desde administración</span></div>
+        <section class="section" id="attendance-config">
+          <div class="section-head"><div><h2>Configuración de asistencia</h2><p>Estas reglas determinan automáticamente puntualidad y tardanzas.</p></div></div>
           <div class="fields">
             <label class="field"><span>Sede</span><input id="cfg-sede" maxlength="100"></label>
             <label class="field"><span>Estado del registro</span><select id="cfg-activo"><option value="true">Activo</option><option value="false">Pausado</option></select></label>
@@ -192,6 +209,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             <label class="field"><span>Modo</span><select id="cfg-modo"><option value="entrada">Solo entrada</option><option value="entrada_salida">Entrada y salida</option></select></label>
             <label class="field"><span>Salida mínima tras (min)</span><input id="cfg-min-salida" type="number" min="15" max="720"></label>
           </div>
+          <h3 class="config-subheading">Horarios y tolerancias por tipo de persona</h3>
           <div class="role-grid">
             <article class="role" data-role="alumno"><strong>Alumnos</strong><div class="role-line"><label>Hora<input data-field="hora" type="time"></label><label>Tolerancia<input data-field="tolerancia" type="number" min="0" max="120"></label></div><label class="field"><span>Modo de marcación QR</span><select data-field="modo"><option value="">Usar modo general</option><option value="entrada">Solo entrada</option><option value="entrada_salida">Entrada y salida</option><option value="salida">Solo salida</option></select></label><label class="switch"><input data-field="activo" type="checkbox"> Regla activa</label></article>
             <article class="role" data-role="docente"><strong>Docentes</strong><div class="role-line"><label>Hora<input data-field="hora" type="time"></label><label>Tolerancia<input data-field="tolerancia" type="number" min="0" max="120"></label></div><label class="field"><span>Modo de marcación QR</span><select data-field="modo"><option value="">Usar modo general</option><option value="entrada">Solo entrada</option><option value="entrada_salida">Entrada y salida</option><option value="salida">Solo salida</option></select></label><label class="switch"><input data-field="activo" type="checkbox"> Regla activa</label></article>
@@ -202,19 +220,15 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       </div>
 
       <div class="right-col">
-        <section class="section">
-          <div class="section-head"><div><h2>Asistencia del día</h2><p>Entradas, salidas, puntualidad, tardanzas y estado de vinculación.</p></div><span class="tag" id="record-count">0 registros</span></div>
-          <div class="toolbar"><input id="records-date" type="date"><input id="records-search" placeholder="Buscar nombre o DNI"><select id="records-filter"><option value="">Todos</option><option value="puntual">Puntuales</option><option value="tardanza">Tardanzas</option><option value="pendiente">Por vincular</option></select><button class="btn btn-light" id="refresh-records">Actualizar</button><button class="btn btn-light" id="export-csv">Exportar CSV</button></div>
-          <div class="table-wrap"><table><thead><tr><th>Persona</th><th>Tipo</th><th>Entrada</th><th>Horario</th><th>Estado</th><th>Salida</th><th>Vinculación</th></tr></thead><tbody id="records-body"><tr><td colspan="7" class="empty">Cargando...</td></tr></tbody></table></div>
-        </section>
+        
 
-        <section class="section">
+        <section class="section" id="pending-records">
           <div class="section-head"><div><h2>Registros por vincular</h2><p>DNI detectados por asistencia que aún no existen en la base institucional. El cruce se puede ejecutar sin detener el ingreso.</p></div><button class="btn btn-green" id="cross-pending">Cruzar con base</button></div>
           <div class="msg" id="pending-msg"></div>
           <div class="table-wrap"><table style="min-width:620px"><thead><tr><th>DNI</th><th>REGISTROS</th><th>PRIMERA VEZ</th><th>ÚLTIMA VEZ</th><th>ESTADO</th></tr></thead><tbody id="pending-body"><tr><td colspan="5" class="empty">Sin datos.</td></tr></tbody></table></div>
         </section>
 
-        <section class="section">
+        <section class="section" id="attendance-directory">
           <div class="section-head"><div><h2>Directorio de asistencia</h2><p>Úsalo para personal administrativo u otras personas que todavía no estén en los módulos existentes. El DNI será reconocido desde la siguiente marcación.</p></div><span class="tag" id="people-count">0 personas</span></div>
           <form class="person-form" id="person-form"><label><span>DNI</span><input id="person-dni" inputmode="numeric" maxlength="12" required></label><label><span>Nombre completo</span><input id="person-name" maxlength="140" required></label><label><span>Tipo</span><select id="person-type"><option value="administrativo">Administrativo</option><option value="docente">Docente</option><option value="alumno">Alumno</option></select></label><label><span>Cargo / detalle</span><input id="person-detail" maxlength="140" placeholder="Ej. Recepción"></label><button class="btn btn-primary" type="submit">Guardar</button></form><div class="msg" id="person-msg"></div>
           <div class="table-wrap" style="margin-top:12px"><table style="min-width:600px"><thead><tr><th>Persona</th><th>DNI</th><th>Tipo</th><th>Detalle</th></tr></thead><tbody id="people-body"><tr><td colspan="4" class="empty">Sin personas adicionales.</td></tr></tbody></table></div>
