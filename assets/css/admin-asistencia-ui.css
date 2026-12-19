@@ -1,0 +1,137 @@
+/* NostraASISTENCIA — presentación administrativa. El kiosco conserva sus reglas originales. */
+:root{--surface:#fff;--line:#d9e5e9;--muted:#506574;--bg:#edf4f6}
+body:not(.terminal-mode){background:var(--bg)}
+body:not(.terminal-mode) .topbar{position:relative;z-index:20;background:#fff}
+body:not(.terminal-mode) .wrap{width:min(1460px,94%);}
+body:not(.terminal-mode) .topbar-in{padding:12px 0}
+body:not(.terminal-mode) .brand img{width:56px}
+body:not(.terminal-mode) .brand strong{font-size:24px}
+body:not(.terminal-mode) .brand span{font-size:11px}
+body:not(.terminal-mode) .btn{font-size:13px;font-weight:750;min-height:40px;padding:9px 14px;border-radius:10px;line-height:1.2}
+body:not(.terminal-mode) .btn-primary{background:#087a85}
+body:not(.terminal-mode) .btn-primary:hover{background:#075e69}
+body:not(.terminal-mode) .btn-light:hover{background:#eaf5f7}
+body:not(.terminal-mode) .btn-green:hover{background:#106744}
+body:not(.terminal-mode) .btn:focus-visible,body:not(.terminal-mode) a:focus-visible{outline:3px solid #149fa5;outline-offset:3px}
+body:not(.terminal-mode) .hero{padding:22px 0 14px}
+body:not(.terminal-mode) .hero h1{font-size:clamp(30px,3vw,43px);letter-spacing:-.025em}
+body:not(.terminal-mode) .hero p{font-size:15px;line-height:1.4}
+body:not(.terminal-mode) .date-pill{font-size:13px;white-space:normal;text-transform:capitalize;max-width:240px;text-align:center}
+.summary-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:5px 0 8px}
+.summary-heading h2{font-size:15px;margin:0;color:#173647;font-weight:800}
+.summary-heading span{color:var(--muted);font-size:12px}
+body:not(.terminal-mode) .stats{gap:12px;margin-bottom:18px}
+body:not(.terminal-mode) .stat{position:relative;border-radius:13px;border-left:4px solid #087a85;padding:13px 16px;box-shadow:0 2px 8px #06142607}
+body:not(.terminal-mode) .stat.good{border-left-color:#14855a}
+body:not(.terminal-mode) .stat.warn{border-left-color:#e4a123}
+body:not(.terminal-mode) .stat.pending{border-left-color:#2688ab}
+body:not(.terminal-mode) .stat.bad{border-left-color:#b42318}
+body:not(.terminal-mode) .stat span{font-size:12px;letter-spacing:0;text-transform:none;font-weight:700;color:#526977}
+body:not(.terminal-mode) .stat strong{font-size:34px;font-variant-numeric:tabular-nums}
+.attendance-nav{display:flex;position:sticky;top:0;z-index:25;gap:5px;overflow-x:auto;background:#092f3e;padding:7px;border-radius:12px;margin:0 0 16px;box-shadow:0 5px 14px #092f3e26;scrollbar-width:thin}
+.attendance-nav a{flex:1 0 auto;display:flex;justify-content:center;align-items:center;padding:11px 15px;border-radius:7px;color:#e4f4f5;font-size:14px;font-weight:750;text-decoration:none;white-space:nowrap}
+.attendance-nav a:hover,.attendance-nav a:focus-visible{background:#1b5664;color:#fff}
+#admin-panel:not(:has(.section:target)) .attendance-nav a:first-child,
+#admin-panel:has(#institution-roster:target) .attendance-nav a[href="#institution-roster"],
+#admin-panel:has(#daily-records:target) .attendance-nav a[href="#daily-records"],
+#admin-panel:has(#terminal-section:target) .attendance-nav a[href="#terminal-section"],
+#admin-panel:has(#attendance-config:target) .attendance-nav a[href="#attendance-config"],
+#admin-panel:has(#pending-records:target) .attendance-nav a[href="#pending-records"],
+#admin-panel:has(#attendance-directory:target) .attendance-nav a[href="#attendance-directory"]{background:#0d7d86;color:#fff}
+body:not(.terminal-mode) .section:target{outline:2px solid #16a4ac;outline-offset:2px}
+body:not(.terminal-mode) .section{scroll-margin-top:73px;border-radius:16px;padding:20px;box-shadow:0 3px 14px #06142608;margin-bottom:16px;min-width:0}
+body:not(.terminal-mode) .section-head{align-items:center;gap:16px;margin-bottom:14px}
+body:not(.terminal-mode) .section h2{font-size:26px;line-height:1.05;letter-spacing:-.015em}
+body:not(.terminal-mode) .section-head p{font-size:14px;line-height:1.45;max-width:76ch}
+body:not(.terminal-mode) .section-head>.btn{flex-shrink:0}
+body:not(.terminal-mode) .tag{font-size:12px;padding:7px 10px}
+body:not(.terminal-mode) .grid-main{display:block}
+body:not(.terminal-mode) .left-col,body:not(.terminal-mode) .right-col{min-width:0}
+body:not(.terminal-mode) .toolbar{display:grid;gap:9px;margin:0 0 12px;padding:12px;border:1px solid #e1ebee;border-radius:12px;background:#f5f9fa}
+body:not(.terminal-mode) .roster-filters{grid-template-columns:minmax(180px,1.5fr) repeat(5,minmax(120px,1fr))}
+body:not(.terminal-mode) .records-filters{grid-template-columns:minmax(140px,.8fr) minmax(180px,1.7fr) minmax(125px,1fr) auto auto}
+body:not(.terminal-mode) .toolbar input,body:not(.terminal-mode) .toolbar select,body:not(.terminal-mode) .field input,body:not(.terminal-mode) .field select,body:not(.terminal-mode) .person-form input,body:not(.terminal-mode) .person-form select,body:not(.terminal-mode) .directory-toolbar input,body:not(.terminal-mode) .directory-toolbar select{width:100%;min-width:0;min-height:43px;border:1px solid #c8dbe0;border-radius:9px;padding:9px 11px;background:#fff;color:#172f40;font-size:14px}
+body:not(.terminal-mode) input:focus,body:not(.terminal-mode) select:focus{outline:2px solid #159da5;outline-offset:1px}
+body:not(.terminal-mode) #roster-summary{font-size:14px;color:#345667;background:#edf7f7;border-radius:8px;padding:10px 12px}
+body:not(.terminal-mode) .table-wrap{max-height:520px;border-radius:11px;overflow:auto;scrollbar-width:thin;scrollbar-color:#a1bcc4 #eef4f6}
+body:not(.terminal-mode) .table-wrap table{min-width:780px;table-layout:auto}
+body:not(.terminal-mode) .table-wrap th{position:sticky;top:0;z-index:1;background:#e9f3f5;color:#1e4353;font-size:12px;font-weight:800;letter-spacing:.025em;padding:13px 12px;white-space:nowrap}
+body:not(.terminal-mode) .table-wrap td{font-size:14px;line-height:1.35;padding:11px 12px;vertical-align:middle}
+body:not(.terminal-mode) .table-wrap td small{font-size:12px;color:#536b7a}
+body:not(.terminal-mode) .table-wrap tbody tr:nth-child(even){background:#f9fbfc}
+body:not(.terminal-mode) .table-wrap tbody tr:hover{background:#edf8f8}
+body:not(.terminal-mode) .table-wrap .empty{font-size:14px;padding:24px;text-align:center}
+body:not(.terminal-mode) .badge{font-size:12px;padding:5px 9px;white-space:nowrap}
+body:not(.terminal-mode) .roster-actions{gap:7px}
+body:not(.terminal-mode) .roster-actions .btn{min-height:36px;font-size:12px;padding:8px 10px}
+body:not(.terminal-mode) .roster-actions span{font-size:12px;color:#166b4c;font-weight:750}
+body:not(.terminal-mode) .terminal{background:linear-gradient(115deg,#071e2f,#0b454c);padding:23px}
+body:not(.terminal-mode) .terminal .section-head p{color:#d1edef;opacity:1}
+body:not(.terminal-mode) .qr-box{grid-template-columns:220px minmax(0,1fr);gap:25px;max-width:850px}
+body:not(.terminal-mode) .qr-card{width:220px;min-height:220px;justify-self:start}
+body:not(.terminal-mode) .qr-card canvas{width:194px!important;height:194px!important}
+body:not(.terminal-mode) .qr-info strong{font-size:32px}
+body:not(.terminal-mode) .qr-info p{font-size:14px;max-width:55ch}
+body:not(.terminal-mode) .countdown{font-size:14px;max-width:440px}
+body:not(.terminal-mode) .manual-form{margin-top:7px;max-width:560px}
+.manual-label{font-size:13px;font-weight:750;color:#d6eeee;margin-top:22px}
+body:not(.terminal-mode) .manual-result{font-size:13px}
+body:not(.terminal-mode) .fields{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+body:not(.terminal-mode) .field.wide{grid-column:span 2}
+body:not(.terminal-mode) .field span,body:not(.terminal-mode) .person-form label span{font-size:13px;font-weight:700;color:#314b59;text-transform:none}
+.config-subheading{font-size:16px;color:#193c4a;margin:22px 0 10px}
+body:not(.terminal-mode) .role-grid{margin:0;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+body:not(.terminal-mode) .role{padding:15px;background:#f4f9fa;border-radius:12px;min-width:0}
+body:not(.terminal-mode) .role strong{font-size:17px}
+body:not(.terminal-mode) .role label{font-size:12px;text-transform:none;color:#375563}
+body:not(.terminal-mode) .role-line input{min-width:0;min-height:42px;font-size:14px;background:#fff}
+body:not(.terminal-mode) .role .field{margin-top:10px}
+body:not(.terminal-mode) .switch{font-size:13px!important}
+body:not(.terminal-mode) .switch input{accent-color:#078c95;min-height:0;width:17px!important;height:17px}
+body:not(.terminal-mode) .msg{font-size:13px;font-weight:650}
+body:not(.terminal-mode) #person-form.directory-form{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px;background:#f5f9fa;border:1px solid #e1ebee;border-radius:12px;margin-bottom:16px}
+body:not(.terminal-mode) .directory-toolbar{display:flex;gap:9px}
+body:not(.terminal-mode) .directory-toolbar .directory-search{flex:1 1 260px;min-width:0;width:auto}
+body:not(.terminal-mode) .directory-toolbar select{width:auto;flex:0 1 200px}
+body:not(.terminal-mode) .directory-origin{font-size:12px}
+body:not(.terminal-mode) .personal-rule-dialog{width:min(850px,calc(100% - 24px));padding:24px}
+body:not(.terminal-mode) .personal-rule-dialog p{font-size:14px;color:#486272}
+body:not(.terminal-mode) .personal-week-row{grid-template-columns:80px 1fr 1fr 1fr 1.3fr}
+body.terminal-mode .summary-heading,body.terminal-mode .attendance-nav,body.terminal-mode .manual-label{display:none!important}
+@media(max-width:1100px){
+ body:not(.terminal-mode) .roster-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+ body:not(.terminal-mode) .fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ body:not(.terminal-mode) .wrap{width:94%}
+ body:not(.terminal-mode) .topbar-in{display:flex;flex-wrap:wrap;gap:8px}
+ body:not(.terminal-mode) .topbar-in .actions{margin-top:0;width:100%}
+ body:not(.terminal-mode) .topbar-in .actions .btn{font-size:12px;min-height:36px;padding:8px}
+ body:not(.terminal-mode) .hero-row{flex-direction:column;gap:10px}
+ body:not(.terminal-mode) .hero{padding-top:16px}
+ body:not(.terminal-mode) .stats{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:not(.terminal-mode) .stat{padding:10px 12px}
+ body:not(.terminal-mode) .stat strong{font-size:29px}
+ .attendance-nav{border-radius:9px;padding:5px;margin-bottom:12px}
+ .attendance-nav a{padding:10px 12px;font-size:13px}
+ body:not(.terminal-mode) .section{padding:15px}
+ body:not(.terminal-mode) .section-head{align-items:flex-start;flex-wrap:wrap;gap:10px}
+ body:not(.terminal-mode) .section h2{font-size:24px}
+ body:not(.terminal-mode) .roster-filters,body:not(.terminal-mode) .records-filters,body:not(.terminal-mode) .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:not(.terminal-mode) .roster-filters input,body:not(.terminal-mode) .records-filters input[type]:not([type=date]),body:not(.terminal-mode) #records-search{grid-column:1/-1}
+ body:not(.terminal-mode) .table-wrap{max-height:460px}
+ body:not(.terminal-mode) .qr-box{grid-template-columns:1fr;gap:15px}
+ body:not(.terminal-mode) .qr-card{justify-self:center}
+ body:not(.terminal-mode) .terminal-actions .btn{flex:1}
+ body:not(.terminal-mode) .manual-form{grid-template-columns:minmax(0,1fr) auto}
+ body:not(.terminal-mode) .role-grid{grid-template-columns:1fr}
+ body:not(.terminal-mode) #person-form.directory-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body:not(.terminal-mode) .directory-toolbar select{flex:1 1 150px}
+ body:not(.terminal-mode) .personal-rule-dialog{padding:15px}
+ body:not(.terminal-mode) .personal-week-row{grid-template-columns:1fr 1fr}
+}
+@media(max-width:420px){
+ body:not(.terminal-mode) .roster-filters,body:not(.terminal-mode) .fields,body:not(.terminal-mode) #person-form.directory-form{grid-template-columns:1fr}
+ body:not(.terminal-mode) .field.wide{grid-column:1/-1}
+ body:not(.terminal-mode) .manual-form{grid-template-columns:1fr}
+}
