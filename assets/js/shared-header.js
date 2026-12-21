@@ -19,6 +19,7 @@
     ['Élite UNI', 'ciclo-elite-uni.html'],
     ['IEN', 'ciclo-ien.html'],
     ['Proyecto Escolar', 'ciclo-proyecto-escolar.html'],
+    ['Nivelación Escolar', 'ciclo-nivelacion-escolar.html'],
     ['Repaso UNI', 'ciclo-repaso-uni.html'],
     ['Paralelo CEPRE UNI', 'ciclo-paralelo-cepre-uni.html'],
     ['Ciclo Verano UNI', 'ciclo-verano-uni.html'],

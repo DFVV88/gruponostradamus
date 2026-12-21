@@ -100,6 +100,7 @@
     'ciclo-elite-uni.html': 'Ciclo Élite UNI',
     'ciclo-ien.html': 'Ciclo IEN UNI',
     'ciclo-proyecto-escolar.html': 'Proyecto Escolar',
+    'ciclo-nivelacion-escolar.html': 'Nivelación Escolar',
     'ciclo-repaso-uni.html': 'Ciclo Repaso UNI',
     'ciclo-paralelo-cepre-uni.html': 'Ciclo Paralelo CEPRE UNI',
     'ciclo-verano-uni.html': 'Ciclo Verano UNI',
@@ -128,9 +129,9 @@
       '@type': 'Course',
       '@id': currentUrl + '#course',
       name: courses[path],
-      description: 'Programa académico de preparación preuniversitaria del Grupo Nostradamus orientado a postulantes UNI, con teoría, práctica, simulacros y seguimiento académico.',
+      description: path === 'ciclo-nivelacion-escolar.html' ? 'Nivelación escolar en Matemática, Ciencias y Razonamiento Matemático.' : 'Programa académico de preparación preuniversitaria del Grupo Nostradamus orientado a postulantes UNI, con teoría, práctica, simulacros y seguimiento académico.',
       provider: { '@id': base + '#organization' },
-      educationalLevel: 'Preuniversitario',
+      educationalLevel: path === 'ciclo-nivelacion-escolar.html' ? 'Secundaria' : 'Preuniversitario',
       inLanguage: 'es-PE',
       url: currentUrl
     });

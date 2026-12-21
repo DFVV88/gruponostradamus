@@ -36,6 +36,7 @@ const PROGRAMS = [
   ['nostra-talentum-uni','Nostra Talentum UNI'],
   ['ciclo-ien','IEN UNI'],
   ['proyecto-escolar','Proyecto Escolar'],
+  ['nivelacion-escolar','Nivelación Escolar'],
   ['paralelo-cepre-uni','Paralelo CEPRE UNI'],
   ['ciclo-verano-uni','Ciclo Verano UNI'],
   ['nostra-weekend-uni','NostraWEEKEND']
@@ -203,7 +204,7 @@ function programName(id){
 }
 
 function academicLine(programId){
-  if(programId === 'ciclo-ien' || programId === 'proyecto-escolar') return 'Preparación Escolar';
+  if(programId === 'ciclo-ien' || programId === 'proyecto-escolar' || programId === 'nivelacion-escolar') return 'Preparación Escolar';
   if(programId === 'paralelo-cepre-uni' || programId === 'ciclo-verano-uni' || programId === 'nostra-weekend-uni') return 'Programas Complementarios UNI';
   return 'Nostra UNI Premium';
 }

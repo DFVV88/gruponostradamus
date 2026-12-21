@@ -128,6 +128,7 @@
                   '<li><a href="ciclo-elite-uni.html">Élite UNI</a></li>' +
                   '<li><a href="ciclo-ien.html">IEN</a></li>' +
                   '<li><a href="ciclo-proyecto-escolar.html">Proyecto Escolar</a></li>' +
+                  '<li><a href="ciclo-nivelacion-escolar.html">Nivelación Escolar</a></li>' +
                   '<li><a href="ciclo-paralelo-cepre-uni.html">Paralelo CEPRE UNI</a></li>' +
                   '<li><a href="ciclo-verano-uni.html">Verano UNI</a></li>' +
                   '<li><a href="ciclo-weekend-uni.html">NostraWEEKEND</a></li>' +

@@ -60,7 +60,7 @@
       return (
           d.programaId in [
             'ciclo-ien',
-            'proyecto-escolar'
+            'proyecto-escolar','nivelacion-escolar'
           ]
           && d.lineaAcademica == 'Preparación Escolar'
         )

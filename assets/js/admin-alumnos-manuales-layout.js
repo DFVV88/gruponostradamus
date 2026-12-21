@@ -38,6 +38,7 @@ const PROGRAMS = [
   ['nostra-talentum-uni','Nostra Talentum UNI'],
   ['ciclo-ien','IEN UNI'],
   ['proyecto-escolar','Proyecto Escolar'],
+  ['nivelacion-escolar','Nivelación Escolar'],
   ['paralelo-cepre-uni','Paralelo CEPRE UNI'],
   ['ciclo-verano-uni','Ciclo Verano UNI']
 ];

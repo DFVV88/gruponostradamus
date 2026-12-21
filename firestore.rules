@@ -154,7 +154,7 @@ service cloud.firestore {
         'nostra-prime-uni',
         'nostra-talentum-uni',
         'ciclo-ien',
-        'proyecto-escolar',
+        'proyecto-escolar','nivelacion-escolar',
         'paralelo-cepre-uni',
         'ciclo-verano-uni',
         'nostra-weekend-uni'
@@ -191,6 +191,7 @@ service cloud.firestore {
 
     function validPreProgram(d) {
       return isOfficialProgramId(d.programaId)
+        && (d.programaId != 'nivelacion-escolar' || d.situacion in ['1ro secundaria','2do secundaria','3ro secundaria','4to secundaria','5to secundaria'])
         && d.ciclo is string
         && d.ciclo.size() >= 3
         && d.ciclo.size() <= 100
@@ -261,7 +262,7 @@ service cloud.firestore {
       return (
           d.programaId in [
             'ciclo-ien',
-            'proyecto-escolar'
+            'proyecto-escolar','nivelacion-escolar'
           ]
           && d.lineaAcademica == 'Preparación Escolar'
         )
@@ -550,7 +551,7 @@ service cloud.firestore {
           'nostra-prime-uni',
           'nostra-talentum-uni',
           'ciclo-ien',
-          'proyecto-escolar',
+          'proyecto-escolar','nivelacion-escolar',
           'paralelo-cepre-uni',
           'ciclo-verano-uni',
           'nostra-weekend-uni'
@@ -1318,7 +1319,7 @@ service cloud.firestore {
         && request.resource.data.situacion.size() <= 80
         && request.resource.data.programaId in [
           'nostra-360-uni','nostra-power-uni','nostra-elite-uni','nostra-prime-uni',
-          'nostra-talentum-uni','ciclo-ien','proyecto-escolar','paralelo-cepre-uni','ciclo-verano-uni'
+          'nostra-talentum-uni','ciclo-ien','proyecto-escolar','nivelacion-escolar','paralelo-cepre-uni','ciclo-verano-uni'
         ]
         && request.resource.data.ciclo is string
         && request.resource.data.ciclo.size() >= 3
