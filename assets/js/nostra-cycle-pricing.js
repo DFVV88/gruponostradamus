@@ -15,6 +15,7 @@
     'ciclo-elite-uni.html':{id:'nostra-talentum-uni',name:'Nostra Talentum UNI'},
     'ciclo-ien.html':{id:'ciclo-ien',name:'IEN UNI'},
     'ciclo-proyecto-escolar.html':{id:'proyecto-escolar',name:'Proyecto Escolar'},
+    'ciclo-nivelacion-escolar.html':{id:'nivelacion-escolar',name:'Nivelación Escolar'},
     'ciclo-paralelo-cepre-uni.html':{id:'paralelo-cepre-uni',name:'Paralelo CEPRE UNI'},
     'ciclo-verano-uni.html':{id:'ciclo-verano-uni',name:'Ciclo Verano UNI'},
     'ciclo-weekend-uni.html':{id:'nostra-weekend-uni',name:'NostraWEEKEND'}
@@ -138,6 +139,7 @@
     }).join('');
   }
   function locatePricingSection(){
+    if(program.id === 'nivelacion-escolar') return document.getElementById('nivelacion-pricing');
     return Array.from(document.querySelectorAll('section')).find(function(section){
       var title = clean(section.querySelector('.title-area .sec-title') && section.querySelector('.title-area .sec-title').textContent).toLowerCase();
       var subtitle = clean(section.querySelector('.title-area .sub-title') && section.querySelector('.title-area .sub-title').textContent).toLowerCase();
@@ -296,7 +298,10 @@ function syncWeekendSchedules(plans){
       return true;
     }
     syncWeekendSchedules(allPlans.filter(function(plan){ return plan.activo !== false; }));
-    if(!plans.length) return false;
+    if(!plans.length){
+      if(program.id === 'nivelacion-escolar') row.innerHTML = '<div class="col-12"><div class="nostra-pricing-unavailable">Todavía no hay planes publicados. Solicita información por WhatsApp.</div></div>';
+      return false;
+    }
     row.innerHTML = plans.map(function(plan,index){ return cardHtml(plan,index,plans.length); }).join('');
     var oldNote = section.querySelector('.nostra-pricing-note');
     if(oldNote) oldNote.remove();

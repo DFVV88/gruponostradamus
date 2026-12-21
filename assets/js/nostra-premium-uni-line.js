@@ -11,6 +11,7 @@
   var allCycles=Object.assign({},premium,{
     'ciclo-ien.html':{n:'Ciclo IEN',c:'IEN',icon:'📘',verb:'REFUERZA',tag:'Preparación escolar con enfoque académico y seguimiento.'},
     'ciclo-proyecto-escolar.html':{n:'Proyecto Escolar',c:'ESCOLAR',icon:'🎒',verb:'ACOMPAÑA',tag:'Base escolar sólida, hábitos de estudio y acompañamiento.'},
+    'ciclo-nivelacion-escolar.html':{n:'Nivelación Escolar',c:'NIVELACIÓN',icon:'📚',verb:'REFUERZA',tag:'Refuerzo académico adaptado al grado escolar.'},
     'ciclo-paralelo-cepre-uni.html':{n:'Paralelo CEPRE UNI',c:'CEPRE',icon:'🏛️',verb:'ENTRENA',tag:'Refuerzo paralelo para estudiantes orientados a CEPRE UNI.'},
     'ciclo-verano-uni.html':{n:'Ciclo Verano UNI',c:'VERANO',icon:'☀️',verb:'IMPULSA',tag:'Avance intensivo de verano para elevar tu nivel académico.'},
     'ciclo-weekend-uni.html':{n:'NostraWEEKEND',c:'WEEKEND',icon:'📅',verb:'CONTINÚA',tag:'Preparación UNI concentrada en sábado o domingo.'}

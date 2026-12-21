@@ -70,6 +70,11 @@
       description: 'Refuerzo paralelo para alumnos de CEPRE UNI que buscan mejorar rendimiento y sostener una preparación competitiva.',
       image: BASE + '/assets/img/social/nostradamus_og_blanco.png'
     },
+    'ciclo-nivelacion-escolar.html': {
+      title: 'Nivelación Escolar | Grupo Nostradamus',
+      description: 'Refuerzo escolar en Matemática, Ciencias y Razonamiento Matemático para estudiantes de secundaria.',
+      image: BASE + '/assets/img/social/nostradamus_og_blanco.png'
+    },
     'ciclo-proyecto-escolar.html': {
       title: 'Proyecto Escolar | Grupo Nostradamus',
       description: 'Fortalece bases académicas, hábitos de estudio y rendimiento en Matemáticas, Ciencias y Aptitud Académica.',

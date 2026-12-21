@@ -47,6 +47,10 @@
       title: 'Ciclo IEN UNI | Preparación especializada UNI',
       description: 'Ciclo IEN de Grupo Nostradamus: preparación académica con enfoque en práctica, seguimiento y avance progresivo para postulantes UNI.'
     },
+    'ciclo-nivelacion-escolar.html': {
+      title: 'Nivelación Escolar | Grupo Nostradamus',
+      description: 'Refuerzo escolar en Matemática, Ciencias y Razonamiento Matemático para estudiantes de secundaria.'
+    },
     'ciclo-proyecto-escolar.html': {
       title: 'Proyecto Escolar | Refuerzo académico escolar',
       description: 'Proyecto Escolar de Grupo Nostradamus: formación y refuerzo académico para estudiantes escolares con método, práctica y acompañamiento.'

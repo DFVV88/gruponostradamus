@@ -20,6 +20,7 @@
     'Nostra Talentum UNI',
     'IEN UNI',
     'Proyecto Escolar',
+    'Nivelación Escolar',
     'Paralelo CEPRE UNI',
     'Ciclo Verano UNI'
   ];

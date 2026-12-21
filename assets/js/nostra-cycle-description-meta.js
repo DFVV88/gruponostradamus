@@ -14,6 +14,7 @@
     'ciclo-elite-uni.html':'nostra-talentum-uni',
     'ciclo-ien.html':'ciclo-ien',
     'ciclo-proyecto-escolar.html':'proyecto-escolar',
+    'ciclo-nivelacion-escolar.html':'nivelacion-escolar',
     'ciclo-paralelo-cepre-uni.html':'paralelo-cepre-uni',
     'ciclo-verano-uni.html':'ciclo-verano-uni',
     'ciclo-weekend-uni.html':'nostra-weekend-uni'

@@ -54,7 +54,7 @@
         'nostra-prime-uni',
         'nostra-talentum-uni',
         'ciclo-ien',
-        'proyecto-escolar',
+        'proyecto-escolar','nivelacion-escolar',
         'paralelo-cepre-uni',
         'ciclo-verano-uni',
         'nostra-weekend-uni'
@@ -91,6 +91,7 @@
 
     function validPreProgram(d) {
       return isOfficialProgramId(d.programaId)
+        && (d.programaId != 'nivelacion-escolar' || d.situacion in ['1ro secundaria','2do secundaria','3ro secundaria','4to secundaria','5to secundaria'])
         && d.ciclo is string
         && d.ciclo.size() >= 3
         && d.ciclo.size() <= 100

@@ -16,6 +16,7 @@
     {id:'nostra-talentum-uni',nombre:'Nostra Talentum UNI',ruta:'ciclo-elite-uni.html',grupo:'premium',orden:5,promesa:'Alto rendimiento y máxima exigencia.',ideal:'Estudiantes de nivel competitivo alto que buscan entrenamiento académico especializado.',descripcion:'Programa especial para desarrollar rendimiento superior, disciplina y competencia académica.'},
     {id:'ciclo-ien',nombre:'IEN UNI',ruta:'ciclo-ien.html',grupo:'escolar',orden:6,promesa:'Preparación progresiva para el ingreso escolar UNI.',ideal:'Escolares que desean prepararse con anticipación y desarrollar bases sólidas.',descripcion:'Formación académica orientada al proceso de Ingreso Escolar Nacional de la UNI.'},
     {id:'proyecto-escolar',nombre:'Proyecto Escolar',ruta:'ciclo-proyecto-escolar.html',grupo:'escolar',orden:7,promesa:'Refuerzo y formación escolar continua.',ideal:'Estudiantes que necesitan nivelación, acompañamiento y mejora sostenida en el colegio.',descripcion:'Programa de refuerzo académico, nivelación y seguimiento para fortalecer el desempeño escolar.'},
+    {id:'nivelacion-escolar',nombre:'Nivelación Escolar',ruta:'ciclo-nivelacion-escolar.html',grupo:'escolar',orden:7.5,promesa:'Refuerza hoy, avanza con confianza.',ideal:'Estudiantes de secundaria que desean reforzar conocimientos y prepararse para su siguiente grado.',descripcion:'Nivelación en Matemática, Ciencias y Razonamiento Matemático por grado escolar.'},
     {id:'paralelo-cepre-uni',nombre:'Paralelo CEPRE UNI',ruta:'ciclo-paralelo-cepre-uni.html',grupo:'complementario',orden:8,promesa:'Acompañamiento estratégico para CEPRE UNI.',ideal:'Alumnos de CEPRE UNI que requieren refuerzo, práctica adicional y seguimiento.',descripcion:'Preparación complementaria alineada al avance de CEPRE UNI para mejorar resultados y competencia.'},
     {id:'ciclo-verano-uni',nombre:'Ciclo Verano UNI',ruta:'ciclo-verano-uni.html',grupo:'complementario',orden:9,promesa:'Avanza y fortalece tus bases en vacaciones.',ideal:'Escolares y egresados que desean aprovechar el verano para elevar su nivel académico.',descripcion:'Programa intensivo de vacaciones para reforzar fundamentos y avanzar en la preparación UNI.'},
     {id:'nostra-weekend-uni',nombre:'NostraWEEKEND',ruta:'ciclo-weekend-uni.html',grupo:'complementario',orden:10,promesa:'Tu preparación UNI también avanza el fin de semana.',ideal:'Estudiantes que necesitan concentrar su preparación especializada en sábado o domingo.',descripcion:'Programa complementario UNI con opciones Sabatino y Dominical, práctica tipo admisión y seguimiento académico.'}
@@ -45,13 +46,14 @@
     'nostra-talentum-uni':'assets/img/ciclos/ciclo-elite.jpg',
     'ciclo-ien':'assets/img/ciclos/ciclo-ien.jpg',
     'proyecto-escolar':'assets/img/ciclos/ciclo-proyecto-escolar.jpg',
+    'nivelacion-escolar':'assets/img/ciclos/ciclo-proyecto-escolar.jpg',
     'paralelo-cepre-uni':'assets/img/ciclos/ciclo-paralelol.jpg',
     'ciclo-verano-uni':'assets/img/ciclos/ciclo-verano.jpg'
   };
   var activeGroup = 'todos';
 
   var catalog = PROGRAMS.map(function(item){
-    return Object.assign({},item,{publicado:true,fechaInicio:'',duracion:'',planes:[]});
+    return Object.assign({},item,{publicado:item.id !== 'nivelacion-escolar',fechaInicio:'',duracion:'',planes:[]});
   });
   var activeQuickProgram = '';
 
@@ -323,7 +325,7 @@
         promesa:base.promesa,
         ideal:base.ideal,
         descripcion:clean(remote.descripcion || base.descripcion),
-        publicado:remote.publicado !== false,
+        publicado:base.id === 'nivelacion-escolar' ? remote.publicado === true : remote.publicado !== false,
         fechaInicio:clean(remote.fechaInicio),
         duracion:clean(remote.duracion),
         planes:Array.isArray(remote.planes) ? remote.planes : []

@@ -208,7 +208,7 @@
         <p>Conoce la ruta adecuada según tu nivel, experiencia y cercanía al examen de admisión UNI.</p>
       </div>
       <button class="nostra-home-cycles-toggle" type="button" data-nostra-ignore-live="true" aria-expanded="false" aria-controls="nostra-home-cycles-details">
-        <span class="nostra-home-cycles-toggle__copy"><strong class="nostra-home-cycles-toggle__label">Ver ciclos disponibles</strong><small>9 programas para cada etapa de preparación</small></span>
+        <span class="nostra-home-cycles-toggle__copy"><strong class="nostra-home-cycles-toggle__label">Ver ciclos disponibles</strong><small>Programas para cada etapa de preparación</small></span>
         <span class="nostra-home-cycles-toggle__icon" aria-hidden="true">+</span>
       </button>
     `;

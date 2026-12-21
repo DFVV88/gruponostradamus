@@ -23,6 +23,7 @@
     {id:'nostra-talentum-uni',name:'Nostra Talentum UNI'},
     {id:'ciclo-ien',name:'IEN UNI'},
     {id:'proyecto-escolar',name:'Proyecto Escolar'},
+    {id:'nivelacion-escolar',name:'Nivelación Escolar'},
     {id:'paralelo-cepre-uni',name:'Paralelo CEPRE UNI'},
     {id:'ciclo-verano-uni',name:'Ciclo Verano UNI'},
     {id:'nostra-weekend-uni',name:'NostraWEEKEND'}
@@ -71,7 +72,7 @@
     return clean(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   }
   function academicLine(programId){
-    if(programId === 'ciclo-ien' || programId === 'proyecto-escolar') return 'Preparación Escolar';
+    if(programId === 'ciclo-ien' || programId === 'proyecto-escolar' || programId === 'nivelacion-escolar') return 'Preparación Escolar';
     if(programId === 'paralelo-cepre-uni' || programId === 'ciclo-verano-uni' || programId === 'nostra-weekend-uni') return 'Programas Complementarios UNI';
     return 'Nostra UNI Premium';
   }
@@ -115,6 +116,20 @@
     if(initial) select.value = initial.id;
   }
 
+  var schoolGrades = ['1ro secundaria','2do secundaria','3ro secundaria','4to secundaria','5to secundaria'];
+  var originalSituation = form.elements.situacion && form.elements.situacion.innerHTML;
+  function syncSchoolGrade(){
+    var field = form.elements.situacion;
+    if(!field) return;
+    var school = value('ciclo') === 'nivelacion-escolar';
+    var previous = field.value;
+    field.innerHTML = school ? '<option value="">Seleccionar grado escolar</option>' + schoolGrades.map(function(grade){return '<option>' + esc(grade) + '</option>';}).join('') : originalSituation;
+    field.required = school;
+    if(Array.from(field.options).some(function(option){return option.value === previous;})) field.value = previous;
+    var label = field.closest('.field');
+    var caption = label && label.querySelector('span');
+    if(caption){ if(!caption.dataset.originalText) caption.dataset.originalText = caption.textContent; caption.textContent = school ? 'Grado de secundaria' : caption.dataset.originalText; }
+  }
   function ensurePlanField(){
     if(form.elements.plan) return;
     var cycleSelect = form.elements.ciclo;
@@ -234,20 +249,27 @@
       return ctx.fs.getDoc(ctx.fs.doc(ctx.db,'programas_publicos',programId));
     }).then(function(snapshot){
       var data = snapshot.exists() ? snapshot.data() : {};
-      populatePlans(data.planes || [],preferredId,preferredName);
+      if(value('ciclo') !== programId) return;
+      if(programId === 'nivelacion-escolar') {
+        populatePlans(data.publicado === true ? data.planes || [] : [], preferredId, '');
+        if(!selectedPlan && select.options.length === 1) select.options[0].textContent = 'Sin planes publicados';
+      } else populatePlans(data.planes || [],preferredId,preferredName);
     }).catch(function(error){
       console.warn('No se pudieron cargar los planes:',error);
-      populatePlans([],preferredId,preferredName);
+      if(value('ciclo') !== programId) return;
+      populatePlans([],preferredId,programId === 'nivelacion-escolar' ? '' : preferredName);
     });
   }
 
   removeLegacyTurnoField();
   updatePremiumCycles();
   ensurePlanField();
+  syncSchoolGrade();
   var initialProgram = selectedProgram();
   loadPlans(initialProgram && initialProgram.id,preferredPlanId,preferredPlanName);
 
   form.elements.ciclo.addEventListener('change',function(){
+    syncSchoolGrade();
     preferredPlanId = '';
     preferredPlanName = '';
     loadPlans(value('ciclo'),'','');
@@ -261,6 +283,7 @@
     if(data.dni.length < 8) return 'Escribe un DNI válido.';
     if(data.celular.length < 9) return 'Escribe un celular válido.';
     if(data.correo.indexOf('@') === -1) return 'Escribe un correo personal válido.';
+    if(data.programaId === 'nivelacion-escolar' && (!schoolGrades.includes(data.situacion) || !selectedPlan)) return 'Selecciona grado escolar y un plan publicado.';
     if(!data.programaId) return 'Selecciona un programa de interés.';
     if(!data.metodoPagoPreferido) return 'Selecciona una forma de pago para continuar el proceso.';
     if(!data.confirmacion) return 'Debes aceptar que Coordinación se comunique contigo para continuar el proceso.';

@@ -60,6 +60,13 @@
       enfoque: 'Base escolar, visión preuniversitaria y disciplina académica.', nivel: 'Escolar · Preuniversitario inicial', duracion: 'Formación progresiva escolar',
       ideal: 'Ideal para escolares que quieren llegar mejor preparados a futuros ciclos UNI.', url: 'ciclo-proyecto-escolar.html'
     },
+    'ciclo-nivelacion-escolar.html': {
+      titulo: 'Nivelación Escolar', corto: 'Nivelación Escolar', icon: '📚', badge: 'Programa escolar',
+      perfil: 'Refuerza tus conocimientos y avanza con confianza.',
+      descripcion: 'Programa de nivelación dirigido a estudiantes de secundaria. Refuerza Matemática (Aritmética, Álgebra, Geometría y Trigonometría), Ciencias (Física y Química) y Razonamiento Matemático, con contenidos adaptados al grado escolar.',
+      enfoque: 'Fundamentos, teoría clara, práctica guiada y seguimiento.', nivel: 'Secundaria', duracion: 'Según plan', modalidad: 'Según plan publicado',
+      ideal: 'Para estudiantes que necesitan consolidar sus aprendizajes y prepararse para su siguiente grado.', url: 'ciclo-nivelacion-escolar.html'
+    },
     'ciclo-paralelo-cepre-uni.html': {
       titulo: 'Paralelo CEPRE UNI', corto: 'Paralelo CEPRE UNI', icon: '🏛️', badge: 'Programa CEPRE',
       perfil: 'Refuerzo paralelo para estudiantes orientados a CEPRE UNI.',
@@ -88,7 +95,7 @@
   if (!actual) return;
 
   var lista = [
-    'ciclo-anual-uni.html','ciclo-semianual-uni.html','ciclo-semestral-uni.html','ciclo-elite-uni.html','ciclo-ien.html','ciclo-proyecto-escolar.html','ciclo-repaso-uni.html','ciclo-paralelo-cepre-uni.html','ciclo-verano-uni.html','ciclo-weekend-uni.html'
+    'ciclo-anual-uni.html','ciclo-semianual-uni.html','ciclo-semestral-uni.html','ciclo-elite-uni.html','ciclo-ien.html','ciclo-proyecto-escolar.html','ciclo-nivelacion-escolar.html','ciclo-repaso-uni.html','ciclo-paralelo-cepre-uni.html','ciclo-verano-uni.html','ciclo-weekend-uni.html'
   ];
 
   var PRE = 'https://gruponostradamus.edu.pe/preinscripcion.html';
@@ -170,7 +177,7 @@
       var item = ciclos[url];
       return '<a class="' + (url === file ? 'active' : '') + '" href="' + url + '"><span>' + item.corto + '</span><span>›</span></a>';
     }).join('') + '</div>';
-    sidebar.innerHTML = '<div class="nostra-cycle-panel"><span class="nostra-cycle-panel__badge">' + actual.icon + ' ' + actual.badge + '</span><h3 class="nostra-cycle-panel__title">' + actual.titulo + '</h3><p class="nostra-cycle-panel__tag">' + actual.perfil + '</p><a class="nostra-cycle-panel__btn nostra-cycle-panel__btn--wa" href="' + wa(actual.titulo) + '" target="_blank" rel="noopener noreferrer">💬 Solicitar informes</a><a class="nostra-cycle-panel__btn nostra-cycle-panel__btn--pre" href="' + PRE + '">📝 Preinscribirme ahora</a><a class="nostra-cycle-panel__btn nostra-cycle-panel__btn--live" href="' + LIVE + '">🔴 Clases en vivo</a><div class="nostra-cycle-panel__trust"><span>✅ Cupos limitados</span><span>✅ Seguimiento académico</span><span>✅ Simulacros tipo UNI</span><span>✅ Plana docente especialista</span></div><div class="nostra-cycle-map"><h4>📍 Sede UNI</h4><p>Ubícanos cerca de la Universidad Nacional de Ingeniería.</p><iframe src="' + MAPA_UNI + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div><div class="nostra-cycle-side-note">Atención rápida por WhatsApp</div></div>' + nav;
+    sidebar.innerHTML = '<div class="nostra-cycle-panel"><span class="nostra-cycle-panel__badge">' + actual.icon + ' ' + actual.badge + '</span><h3 class="nostra-cycle-panel__title">' + actual.titulo + '</h3><p class="nostra-cycle-panel__tag">' + actual.perfil + '</p><a class="nostra-cycle-panel__btn nostra-cycle-panel__btn--wa" href="' + wa(actual.titulo) + '" target="_blank" rel="noopener noreferrer">💬 Solicitar informes</a><a class="nostra-cycle-panel__btn nostra-cycle-panel__btn--pre" href="' + (file === 'ciclo-nivelacion-escolar.html' ? PRE + '?programa=nivelacion-escolar' : PRE) + '">📝 Preinscribirme ahora</a><a class="nostra-cycle-panel__btn nostra-cycle-panel__btn--live" href="' + LIVE + '">🔴 Clases en vivo</a><div class="nostra-cycle-panel__trust"><span>✅ Cupos limitados</span><span>✅ Seguimiento académico</span><span>' + (file === 'ciclo-nivelacion-escolar.html' ? '✅ Evaluaciones y práctica constante' : '✅ Simulacros tipo UNI') + '</span><span>✅ Plana docente especialista</span></div><div class="nostra-cycle-map"><h4>📍 Sede UNI</h4><p>Ubícanos cerca de la Universidad Nacional de Ingeniería.</p><iframe src="' + MAPA_UNI + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div><div class="nostra-cycle-side-note">Atención rápida por WhatsApp</div></div>' + nav;
   }
 
   function polishLists() {

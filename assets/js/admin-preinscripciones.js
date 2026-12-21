@@ -349,7 +349,7 @@ function renderStats(){
 function filteredRecords(){
   const term = clean(els.search.value).toLowerCase(), estado = els.estadoFilter.value, pago = els.pagoFilter.value;
   return records.filter(r => {
-    const hay = [r.nombre, r.dni, r.celular, r.correo, r.ciclo, r.asesorAsignado].map(clean).join(' ').toLowerCase();
+    const hay = [r.nombre, r.dni, r.celular, r.correo, r.ciclo, r.situacion, r.asesorAsignado].map(clean).join(' ').toLowerCase();
     return (!term || hay.includes(term)) && (!estado || r.estado === estado) && (!pago || r.estadoPago === pago);
   });
 }
@@ -359,7 +359,7 @@ function renderTable(){
   els.rows.innerHTML = data.map(r => `
     <tr class="pre-row">
       <td class="col-alumno"><b class="row-name">${esc(r.nombre)}</b><small>DNI: ${esc(r.dni)}</small></td>
-      <td class="col-ciclo"><span class="cell-cycle-title">${esc(r.ciclo)}</span><small>${esc(r.turno) || '-'}</small></td>
+      <td class="col-ciclo"><span class="cell-cycle-title">${esc(r.ciclo)}</span><small>${esc(r.turno) || '-'}${r.programaId === 'nivelacion-escolar' && r.situacion ? ' · ' + esc(r.situacion) : ''}</small></td>
       <td class="col-contacto"><span class="cell-contact-main">${esc(r.celular)}</span><small>${esc(r.correo)}</small></td>
       <td class="col-registro"><span class="cell-date">${esc(formatDateTime(r.createdAt))}</span><small>${r.updatedAt ? 'Act.: ' + esc(formatDateTime(r.updatedAt)) : '-'}</small></td>
       <td class="col-pago"><span class="cell-payment-method">${esc(r.metodoPagoLabel)}</span>${paymentBadge(r.estadoPago)}</td>
@@ -493,7 +493,7 @@ function openModal(id, mode='ficha'){
   els.detailGrid.innerHTML = [
     detail('Alumno', r.nombre), detail('DNI', r.dni), detail('Celular', r.celular), detail('Correo personal', r.correo),
     detail('Registrado', formatDateTime(r.createdAt)), detail('Última actualización', formatDateTime(r.updatedAt)),
-    detail('Ciclo', r.ciclo), detail('Turno', r.turno), detail('Método de pago', r.metodoPagoLabel), detail('Estado de pago actual', r.estadoPago),
+    detail('Ciclo', r.ciclo), ...(r.programaId === 'nivelacion-escolar' ? [detail('Grado escolar', r.situacion), detail('Plan', r.planNombre)] : []), detail('Turno', r.turno), detail('Método de pago', r.metodoPagoLabel), detail('Estado de pago actual', r.estadoPago),
     detail('Comentario', r.comentario)
   ].join('');
   // Los registros históricos se mantienen intactos; no inferir apellidos de "nombre".

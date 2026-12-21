@@ -153,7 +153,7 @@
   function getPlanId(form){ return formValue(form,'plan'); }
   function selectedPaymentMethod(form){ return formValue(form,'metodoPagoPreferido'); }
   function academicLine(programId){
-    if(programId === 'ciclo-ien' || programId === 'proyecto-escolar') return 'Preparación Escolar';
+    if(programId === 'ciclo-ien' || programId === 'proyecto-escolar' || programId === 'nivelacion-escolar') return 'Preparación Escolar';
     if(programId === 'paralelo-cepre-uni' || programId === 'ciclo-verano-uni' || programId === 'nostra-weekend-uni') return 'Programas Complementarios UNI';
     return 'Nostra UNI Premium';
   }
@@ -295,6 +295,7 @@
     if(formValue(form,'celular').length < 9) return 'Escribe un celular válido.';
     if(formValue(form,'correo').indexOf('@') === -1) return 'Escribe un correo personal válido.';
     if(!formValue(form,'ciclo')) return 'Selecciona un programa.';
+    if(formValue(form,'ciclo') === 'nivelacion-escolar' && !['1ro secundaria','2do secundaria','3ro secundaria','4to secundaria','5to secundaria'].includes(formValue(form,'situacion'))) return 'Selecciona el grado escolar.';
     if(!getPlanId(form)) return 'Selecciona un plan.';
     if(!selectedPaymentMethod(form)) return 'Selecciona una forma de pago.';
     if(!formValue(form,'confirmacion')) return 'Acepta que Coordinación se comunique contigo.';
