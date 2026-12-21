@@ -1372,7 +1372,7 @@
 (function () {
   if (document.querySelector('script[src*="nostra-sitewide-loader.js"]')) return;
   var script = document.createElement('script');
-  script.src = 'assets/js/nostra-sitewide-loader.js?v=20261221-nivelacion';
+  script.src = 'assets/js/nostra-sitewide-loader.js?v=20261221-verano-interdiario';
   script.defer = true;
   document.body.appendChild(script);
 })();

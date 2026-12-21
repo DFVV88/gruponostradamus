@@ -129,7 +129,7 @@
       '@type': 'Course',
       '@id': currentUrl + '#course',
       name: courses[path],
-      description: path === 'ciclo-nivelacion-escolar.html' ? 'Nivelación escolar en Matemática, Ciencias y Razonamiento Matemático.' : 'Programa académico de preparación preuniversitaria del Grupo Nostradamus orientado a postulantes UNI, con teoría, práctica, simulacros y seguimiento académico.',
+      description: path === 'ciclo-nivelacion-escolar.html' ? 'Ciclo de verano interdiario de Matemática, Ciencias y Razonamiento Matemático.' : 'Programa académico de preparación preuniversitaria del Grupo Nostradamus orientado a postulantes UNI, con teoría, práctica, simulacros y seguimiento académico.',
       provider: { '@id': base + '#organization' },
       educationalLevel: path === 'ciclo-nivelacion-escolar.html' ? 'Secundaria' : 'Preuniversitario',
       inLanguage: 'es-PE',
