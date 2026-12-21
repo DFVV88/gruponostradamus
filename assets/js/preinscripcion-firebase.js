@@ -125,6 +125,8 @@
     var previous = field.value;
     field.innerHTML = school ? '<option value="">Seleccionar grado escolar</option>' + schoolGrades.map(function(grade){return '<option>' + esc(grade) + '</option>';}).join('') : originalSituation;
     field.required = school;
+    var planHelp = form.elements.plan && form.elements.plan.closest('.field')?.querySelector('.form-help');
+    if(planHelp) planHelp.textContent = school ? 'Ciclo de verano interdiario. Los días y horarios se definen en cada plan publicado.' : 'El turno se asignará automáticamente de acuerdo con el plan elegido.';
     if(Array.from(field.options).some(function(option){return option.value === previous;})) field.value = previous;
     var label = field.closest('.field');
     var caption = label && label.querySelector('span');

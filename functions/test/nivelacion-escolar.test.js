@@ -16,6 +16,9 @@ test('Nivelación Escolar tiene un ID único y una ruta común en catálogo, men
   assert.match(page, /id="nivelacion-pricing"/);
   assert.match(page, /preinscripcion\.html\?programa=nivelacion-escolar/);
   assert.doesNotMatch(page, /S\/\.?\s*\d+/);
+  assert.match(page, /verano interdiario/i);
+  assert.match(source('assets/js/nostra-ciclo-detalle-pro.js'), /Verano interdiario/);
+  assert.match(source('assets/js/admin-tarifario.js'), /Clases interdiarias/);
 });
 test('se conserva la situación académica y se exige grado para el nuevo ciclo en ambas vías y reglas', () => {
   for (const file of ['assets/js/preinscripcion-firebase.js','assets/js/preinscripcion-culqi-preparacion.js','firestore.rules','.nostrachat/firestore-rules-parts/part-01.rules']) {

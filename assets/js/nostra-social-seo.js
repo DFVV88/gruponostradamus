@@ -71,8 +71,8 @@
       image: BASE + '/assets/img/social/nostradamus_og_blanco.png'
     },
     'ciclo-nivelacion-escolar.html': {
-      title: 'Nivelación Escolar | Grupo Nostradamus',
-      description: 'Refuerzo escolar en Matemática, Ciencias y Razonamiento Matemático para estudiantes de secundaria.',
+      title: 'Nivelación Escolar | Verano interdiario | Grupo Nostradamus',
+      description: 'Ciclo de verano interdiario de Matemática, Ciencias y Razonamiento Matemático para estudiantes de secundaria.',
       image: BASE + '/assets/img/social/nostradamus_og_blanco.png'
     },
     'ciclo-proyecto-escolar.html': {

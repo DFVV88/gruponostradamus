@@ -17,7 +17,7 @@
 
   if (isIq100) return;
 
-  var VERSION = '2026-12-21-nivelacion';
+  var VERSION = '2026-12-21-verano-interdiario';
   var ADSENSE_CLIENT = 'ca-pub-9810053992087127';
 
   function assetAlreadyLoaded(urlPart) {

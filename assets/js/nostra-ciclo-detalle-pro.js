@@ -61,10 +61,10 @@
       ideal: 'Ideal para escolares que quieren llegar mejor preparados a futuros ciclos UNI.', url: 'ciclo-proyecto-escolar.html'
     },
     'ciclo-nivelacion-escolar.html': {
-      titulo: 'Nivelación Escolar', corto: 'Nivelación Escolar', icon: '📚', badge: 'Programa escolar',
-      perfil: 'Refuerza tus conocimientos y avanza con confianza.',
-      descripcion: 'Programa de nivelación dirigido a estudiantes de secundaria. Refuerza Matemática (Aritmética, Álgebra, Geometría y Trigonometría), Ciencias (Física y Química) y Razonamiento Matemático, con contenidos adaptados al grado escolar.',
-      enfoque: 'Fundamentos, teoría clara, práctica guiada y seguimiento.', nivel: 'Secundaria', duracion: 'Según plan', modalidad: 'Según plan publicado',
+      titulo: 'Nivelación Escolar', corto: 'Nivelación Escolar', icon: '📚', badge: 'Ciclo de verano',
+      perfil: 'Verano interdiario: refuerza tus conocimientos y avanza con confianza.',
+      descripcion: 'Ciclo de verano con clases interdiarias dirigido a estudiantes de secundaria. Refuerza Matemática (Aritmética, Álgebra, Geometría y Trigonometría), Ciencias (Física y Química) y Razonamiento Matemático, con contenidos adaptados al grado escolar.',
+      enfoque: 'Fundamentos, teoría clara y práctica guiada en días interdiarios.', nivel: 'Secundaria', duracion: 'Verano interdiario', modalidad: 'Según plan publicado',
       ideal: 'Para estudiantes que necesitan consolidar sus aprendizajes y prepararse para su siguiente grado.', url: 'ciclo-nivelacion-escolar.html'
     },
     'ciclo-paralelo-cepre-uni.html': {

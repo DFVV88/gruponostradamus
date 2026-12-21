@@ -25,7 +25,7 @@ const PROGRAMS = [
   {id:'nostra-talentum-uni',nombre:'Nostra Talentum UNI',ruta:'ciclo-elite-uni.html',orden:5,descripcion:'Programa especial de alto rendimiento y máxima exigencia.'},
   {id:'ciclo-ien',nombre:'IEN UNI',ruta:'ciclo-ien.html',orden:6,descripcion:'Preparación académica progresiva para el Ingreso Escolar Nacional de la UNI.'},
   {id:'proyecto-escolar',nombre:'Proyecto Escolar',ruta:'ciclo-proyecto-escolar.html',orden:7,descripcion:'Refuerzo, nivelación y formación escolar con acompañamiento continuo.'},
-  {id:'nivelacion-escolar',nombre:'Nivelación Escolar',ruta:'ciclo-nivelacion-escolar.html',orden:7.5,descripcion:'Nivelación escolar en Matemática, Ciencias y Razonamiento Matemático.'},
+  {id:'nivelacion-escolar',nombre:'Nivelación Escolar',ruta:'ciclo-nivelacion-escolar.html',orden:7.5,descripcion:'Ciclo de verano interdiario de Matemática, Ciencias y Razonamiento Matemático.'},
   {id:'paralelo-cepre-uni',nombre:'Paralelo CEPRE UNI',ruta:'ciclo-paralelo-cepre-uni.html',orden:8,descripcion:'Acompañamiento estratégico para estudiantes de CEPRE UNI.'},
   {id:'ciclo-verano-uni',nombre:'Ciclo Verano UNI',ruta:'ciclo-verano-uni.html',orden:9,descripcion:'Programa intensivo de vacaciones para avanzar y fortalecer bases.'},
   {id:'nostra-weekend-uni',nombre:'NostraWEEKEND',ruta:'ciclo-weekend-uni.html',orden:10,descripcion:'Programa complementario UNI concentrado en el fin de semana, con opciones Sabatino y Dominical.'}
@@ -446,7 +446,7 @@ function addPlan(programId){
   if(!card) return;
   const host = card.querySelector('.np-plans');
   const index = host.querySelectorAll('[data-plan]').length;
-  host.insertAdjacentHTML('beforeend',planHtml(programId,normalizePlan({nombre:'Nuevo plan',activo:true,precio:0,horarioLineas:['Horario por confirmar']},index),index));
+  host.insertAdjacentHTML('beforeend',planHtml(programId,normalizePlan({nombre:'Nuevo plan',activo:true,precio:0,horarioLineas:programId === 'nivelacion-escolar' ? ['Clases interdiarias','Días y horario por confirmar'] : ['Horario por confirmar']},index),index));
   const added = host.querySelector('[data-plan]:last-child');
   if(added) updatePlanPreview(added);
 }
