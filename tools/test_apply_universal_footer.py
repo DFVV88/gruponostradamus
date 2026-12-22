@@ -18,7 +18,7 @@ class FooterProtectionTests(unittest.TestCase):
                         self.assertFalse(footer.is_public_html(footer.ROOT / "nostralab" / version["ruta"]))
             share = experience.get("compartir")
             if share:
-                self.assertTrue(footer.is_public_html(footer.ROOT / "nostralab" / share))
+                self.assertFalse(footer.is_public_html(footer.ROOT / "nostralab" / share))
 
     def test_injector_preserves_labs_and_updates_normal_pages(self):
         with TemporaryDirectory() as folder:
@@ -27,11 +27,14 @@ class FooterProtectionTests(unittest.TestCase):
                 root / "nostralab/experiencias/example-v1/index.html",
                 root / "nostralab/experiencias/example-v2/index.html",
                 root / "nostralab/experiencias/future-v1/index.html",
+                root / "nostralab/index.html",
+                root / "nostralab/laboratorio.html",
+                root / "nostralab/experiencia.html",
+                root / "nostralab/experiencias/example-v2/compartir.html",
             )
             ordinary = (
                 root / "index.html",
-                root / "nostralab/index.html",
-                root / "nostralab/experiencias/example-v2/compartir.html",
+                root / "programa.html",
             )
             data = "<!doctype html>\r\n<html><body>Física</body></html>\r\n".encode("utf-8")
             for p in (*protected, *ordinary):
