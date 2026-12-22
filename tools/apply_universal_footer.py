@@ -2,7 +2,7 @@
 """Inserta o actualiza el cargador del footer universal en páginas HTML.
 
 - Recorre archivos HTML públicos del repositorio.
-- Excluye expresamente iq100.html.
+- Excluye expresamente iq100.html y los HTML científicos versionados de NostraLAB.
 - Mantiene una sola etiqueta del footer por página.
 - Actualiza automáticamente la versión de caché.
 - No modifica archivos HTML usados como recursos dentro de assets/.
@@ -23,6 +23,10 @@ SKIP_DIRS = {".git", ".github", "assets", "node_modules", "vendor", "tools"}
 def is_public_html(path: Path) -> bool:
     relative = path.relative_to(ROOT)
     if path.name.lower() == "iq100.html":
+        return False
+    # Los simuladores autónomos son artefactos aprobados por SHA-256.
+    # El pie propio y los documentos históricos deben conservar sus bytes.
+    if relative.parts[:2] == ("nostralab", "experiencias") and path.name.lower() == "index.html":
         return False
     return not any(part in SKIP_DIRS for part in relative.parts[:-1])
 

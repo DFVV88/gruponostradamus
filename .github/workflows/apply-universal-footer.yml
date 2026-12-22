@@ -9,6 +9,7 @@ on:
       - "assets/js/nostra-footer-universal.js"
       - "assets/js/nostra-sitewide-loader.js"
       - "tools/apply_universal_footer.py"
+      - "tools/test_apply_universal_footer.py"
       - ".github/workflows/apply-universal-footer.yml"
 
 permissions:
@@ -34,6 +35,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Comprobar protección de simuladores
+        run: python tools/test_apply_universal_footer.py
 
       - name: Incorporar footer en todas las páginas
         run: python tools/apply_universal_footer.py
