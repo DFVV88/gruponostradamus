@@ -41,7 +41,66 @@ snapshots = ['NostraLABMat001Test.getState()', '__nostralabQA.snapshot()', '({..
              '({t:Number(document.getElementById("clock").textContent.split(" ")[0].replace(",","."))})',
              '({t:Number(document.getElementById("time").textContent.replace("t = ","").replace(" s","").replace(",","."))})']
 buttons = [('startBtn','resetBtn'),('btnPlay','btnReset'),('play','reset'),('play','reset'),('playBtn','resetBtn'),('startBtn','resetBtn'),('play','reset')]
-assert len(CAT) == len(snapshots) == len(buttons), 'Cada laboratorio necesita contrato de prueba explícito'
+assert len(CAT) == len(snapshots)+1 == len(buttons)+1 and CAT[-1]['id']=='vasos-comunicantes-v312', 'Cada laboratorio necesita contrato de prueba explícito'
+def inspect_frame(frame):
+    return frame.locator('body').evaluate('()=>window.__nostralabInspect()')
+
+def test_vessels(page):
+    water = page.frame_locator('#water-frame')
+    oil = page.frame_locator('#oil-frame')
+    water.locator('#play').wait_for()
+    initial = inspect_frame(water)
+    page.wait_for_timeout(200)
+    check('vessels water no autoplay', inspect_frame(water)['time'], initial['time'])
+    for width in [320,360,390,768,1280]:
+        page.set_viewport_size({'width':width,'height':900})
+        page.wait_for_timeout(100)
+        check(f'vessels wrapper width {width}', page.evaluate('document.documentElement.scrollWidth'), width)
+        check(f'vessels water width {width}', water.locator('body').evaluate('()=>document.documentElement.scrollWidth<=innerWidth'))
+    water.locator('#valve-ab').click()
+    check('vessels valves independent AB', inspect_frame(water)['valves'], [True,False])
+    water.locator('#valve-bc').click()
+    check('vessels valves independent BC', inspect_frame(water)['valves'], [True,True])
+    water.locator('#play').click()
+    page.wait_for_timeout(300)
+    check('vessels water advances', inspect_frame(water)['time']>initial['time'])
+    water.locator('#play').click()
+    paused=inspect_frame(water)['time']
+    page.wait_for_timeout(120)
+    check('vessels water paused', inspect_frame(water)['time'], paused)
+    water.locator('#reset').click()
+    check('vessels water reset', inspect_frame(water)['time'], initial['time'])
+    old=inspect_frame(water)['total']
+    water.locator('[data-dose="0:1"]').click()
+    check('water visible falling jet', water.locator('[data-water-fill="0"] [data-falling-water="true"]').count()>0)
+    water.locator('[data-water-fill="0"]').wait_for(state='detached',timeout=10000)
+    check('water 0.5 L delivered', inspect_frame(water)['total']-old,.0005,1e-8)
+    check('water mass balance', inspect_frame(water)['balance'],0,1e-9)
+    water.locator('#reset').click()
+    page.locator('#select-oil').click()
+    oil.locator('#play').wait_for()
+    before=inspect_frame(oil)
+    check('oil experience starts advanced', before['mode'],'advanced')
+    check('oil no autoplay',before['time'],0)
+    check('oil initial heads equal',max(before['heads'])-min(before['heads']),0,1e-8)
+    oil.locator('#oil-5l').click()
+    check('oil queue 5 L',inspect_frame(oil)['oilQueue'],.005,1e-8)
+    oil.locator('#play').click()
+    page.wait_for_timeout(400)
+    during=inspect_frame(oil)
+    check('oil fills progressively',0<during['oilVolume']<.005)
+    check('oil breaks equilibrium',max(during['heads'])-min(during['heads'])>0)
+    check('oil water conserved',during['waterTotal'],before['waterTotal'],1e-9)
+    oil.locator('#play').click()
+    paused=inspect_frame(oil)['time']
+    page.wait_for_timeout(120)
+    check('oil pause',inspect_frame(oil)['time'],paused)
+    oil.locator('#reset').click()
+    check('oil reset',inspect_frame(oil)['oilVolume'],0)
+    page.locator('#select-water').click()
+    check('separate experiments preserve water',inspect_frame(water)['total'],initial['total'],1e-9)
+
+
 
 with sync_playwright() as pw:
     launch = {'headless': True}
@@ -57,6 +116,12 @@ with sync_playwright() as pw:
         page = context.new_page()
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(BASE+'/nostralab/'+lab['ruta'])
+        if lab['id']=='vasos-comunicantes-v312':
+            test_vessels(page)
+            check('vessels no script errors',errors,[])
+            check('vessels offline',external,[])
+            context.close()
+            continue
         initial = page.evaluate(snapshots[i])
         page.wait_for_timeout(200)
         key = 'theta' if i == 0 else 't'
@@ -186,14 +251,15 @@ with sync_playwright() as pw:
         page.goto(BASE+'/nostralab/laboratorio.html?id='+lab['id'])
         page.locator('#nostralab-visitas').wait_for()
         check(f'viewer {i}: active route',page.locator('#experimento').get_attribute('src'),'./'+lab['ruta'])
-        button=page.frame_locator('#experimento').locator('#'+buttons[i][0]);button.click()
+        frame=page.frame_locator('#experimento')
+        button=(frame.frame_locator('#water-frame').locator('#play') if lab['id']=='vasos-comunicantes-v312' else frame.locator('#'+buttons[i][0]));button.click()
         check(f'viewer {i}: runs','Pausar' in button.inner_text());button.click()
         check(f'viewer {i}: visit display',page.locator('#nostralab-visitas-total').inner_text(),'1,234')
         token=mocked[-1]['sessionId'];page.reload();page.locator('#nostralab-visitas').wait_for()
         check(f'viewer {i}: stable session',mocked[-1]['sessionId'],token)
     unavailable[0]=True;page.reload();page.wait_for_timeout(300)
     check('counter unavailable: badge hidden',page.locator('#nostralab-visitas').is_visible(),False)
-    button=page.frame_locator('#experimento').locator('#'+buttons[-1][0]);button.click()
+    button=page.frame_locator('#experimento').frame_locator('#water-frame').locator('#play');button.click()
     check('counter unavailable: science works','Pausar' in button.inner_text())
     check('portal no 404',responses,[])
     browser.close()

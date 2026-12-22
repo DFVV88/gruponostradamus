@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-03",
+  "updated_at": "2026-12-21",
   "experiencias": [
     {
       "id": "circunferencia-trigonometrica-v31",
@@ -147,6 +147,20 @@
       },
       "actualizado_el": "2026-12-03",
       "revision_funcional": "revisiones/torricelli-soporte-20261203.json"
+    },
+    {
+      "id": "vasos-comunicantes-v312",
+      "titulo": "Principio de los vasos comunicantes",
+      "curso": "Física",
+      "descripcion": "Explora el equilibrio hidrostático mediante dos experiencias independientes: agua, y agua con aceite. Manipula las válvulas, llena o vacía los vasos y comprueba el nuevo equilibrio.",
+      "ruta": "experiencias/vasos-comunicantes-v312/index.html",
+      "publicado": true,
+      "publicado_el": "2026-12-21",
+      "version": "v3.12",
+      "sha256": "ea8a079dcdc50fadbce86e01ade369ed778642b3fc6d92138a580d5b0f92330e",
+      "miniatura": "miniaturas/vasos-comunicantes-v312-premium-20261221.png",
+      "compartir": "experiencias/vasos-comunicantes-v312/compartir.html",
+      "revision_academica": "UNI-Física · Fluidos / Hidrostática"
     }
   ]
 }

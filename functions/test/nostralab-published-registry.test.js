@@ -107,6 +107,26 @@ test('los laboratorios públicos exhiben un pie institucional único e íntegro'
     const html = data.toString('utf8');
     assert.equal(crypto.createHash('sha256').update(data).digest('hex'), entry.sha256,
       'el catálogo debe guardar el SHA-256 exacto: ' + entry.id);
+    // Un laboratorio compuesto conserva sus documentos científicos autónomos.
+    // Cada experiencia tiene su propio pie original y logo; la cabecera exterior
+    // conserva la identidad. No se modifica el HTML aprobado para adaptar el test.
+    if (entry.id === 'vasos-comunicantes-v312') {
+      assert.match(html, /alt="Grupo Nostradamus"/);
+      assert.match(html, /Principio de vasos comunicantes|Principio de los vasos comunicantes/i);
+      const children = [...html.matchAll(/\b(water|oil):'([A-Za-z0-9+/=]+)'/g)];
+      assert.deepEqual(children.map(m => m[1]), ['water','oil']);
+      for (const [, mode, encoded] of children) {
+        const child = Buffer.from(encoded, 'base64').toString('utf8');
+        const footers = child.match(/<footer\b[^>]*class="foot"[^>]*>[\s\S]*?<\/footer>/g) || [];
+        assert.equal(footers.length, 1, 'pie interno único: ' + mode);
+        assert.match(footers[0], /NostraLAB · Grupo Nostradamus/);
+        assert.match(child, /alt="Logo oficial de Grupo Nostradamus"/);
+        assert.match(child, /id="nostralab-uni-contract"/);
+        assert.match(child, /data-nostralab-start="true"/);
+        assert.match(child, /data-nostralab-visual-mode="hybrid"/);
+      }
+      continue;
+    }
     // Un proyecto recién publicado no tiene versión anterior: su primer HTML
     // conserva el SHA aprobado y puede usar su pie institucional original.
     const originalFooter = !entry.version_anterior || entry.id === 'torricelli-presion-atmosferica-v1012';
